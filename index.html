@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Christmas quiz</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Mountains+of+Christmas:wght@700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <style>
 /* One visual world: spruce at night, brass lettering. Host = one big stage panel; phone = a single column answer sheet. */
 :root{color-scheme:dark;--bg:#0e231d;--panel:#16332a;--line:#2b5244;--ink:#f3efe3;--muted:#a9bdb2;--brass:#e6b655;--berry:#e0564c;--good:#7fd6a0;
@@ -120,9 +120,29 @@ ol.clues b{color:var(--brass);font-family:var(--display);font-size:.8em;white-sp
 .skipb{width:100%;margin-top:8px;border-style:dashed}
 .lockb{width:100%;margin-top:8px}
 .perk{color:var(--brass)}
-.chip.jcard{min-width:240px;max-width:340px}.chip .cn{display:block;font-family:var(--display);font-weight:800;color:var(--brass);margin:2px 0}
-.jbig{border:2px solid var(--brass);background:var(--panel);border-radius:18px;padding:22px 18px;text-align:center;margin-top:12px}
-.jbig .je{font-size:4rem;line-height:1.1}.jbig p{margin:.3em 0 0}
+/* Joker cards: chunky playing cards that bob and catch the light */
+.jc{--c:#c8443c;font-size:16px;width:9.6em;aspect-ratio:5/7;flex:none;position:relative;display:grid;grid-template-rows:auto 1fr auto;gap:.35em;padding:.5em;border-radius:.8em;
+  background:#f6f0de;border:.25em solid #15151d;box-shadow:0 .4em 0 #0009,0 1em 1.6em #0007;color:#15151d;font-family:"Pixelify Sans",var(--display);
+  animation:jfloat 3.2s ease-in-out infinite;transform-origin:50% 70%}
+.jc.big{font-size:23px}
+.jc .pip{display:flex;justify-content:space-between;font-size:.72em;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.jc .pip span:last-child{color:var(--c)}
+.jc .art{display:grid;place-items:center;border-radius:.5em;border:.2em solid #15151d;font-size:3.6em;line-height:1;text-shadow:0 .06em 0 #0004;
+  background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--c) 45%,#fff),var(--c) 75%)}
+.jc .art>span{font-size:1em}
+.jc .nm{background:#15151d;color:#fff;border-radius:.4em;text-align:center;padding:.25em .2em;font-size:1em;font-weight:700;line-height:1.05}
+.jc::after{content:"";position:absolute;inset:0;border-radius:.5em;pointer-events:none;mix-blend-mode:screen;background:linear-gradient(115deg,transparent 35%,#ffffff66 48%,transparent 60%) 0 0/260% 100%;animation:jsheen 3.6s linear infinite}
+.jc.back{background:repeating-linear-gradient(45deg,#b3312b 0 .7em,#8f2420 .7em 1.4em);color:#f6f0de}
+.jc.back .art{background:#15151d;border-color:#f6f0de}.jc.back .pip span:last-child{color:#f6f0de}.jc.back .nm{background:#f6f0de;color:#15151d}
+@keyframes jfloat{0%,100%{transform:translateY(0) rotate(-2.5deg)}50%{transform:translateY(-.5em) rotate(2.5deg)}}
+@keyframes jsheen{from{background-position:130% 0}to{background-position:-130% 0}}
+@keyframes jdeal{from{opacity:0;transform:translateY(-60px) rotate(-14deg) scale(.7)}to{opacity:1;transform:none}}
+.hand{display:flex;flex-wrap:wrap;gap:28px 22px;margin-top:26px}
+.slot{display:grid;justify-items:center;gap:12px;width:13.5em;animation:jdeal .5s ease-out backwards}
+.slot .who{font-weight:700;font-size:1.1rem;text-align:center}
+.jdesc{background:#0a1a15;border:2px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center;font-size:.95rem;min-height:3.2em;width:100%}
+.jdesc.bad{border-color:var(--berry)}
+#j-card{display:grid;justify-items:center;margin:26px 0 22px}
 #j-targets{display:grid;gap:8px;margin-top:14px}
 </style>
 </head>
@@ -180,7 +200,8 @@ ol.clues b{color:var(--brass);font-family:var(--display);font-size:.8em;white-sp
   <section id="joker" hidden>
     <p class="eyebrow">Joker card</p>
     <div id="jclock" class="pclock" hidden></div>
-    <div class="jbig"><div class="je" id="j-e"></div><h2 id="j-n"></h2><p id="j-d"></p></div>
+    <div id="j-card"></div>
+    <div class="jdesc" id="j-d"></div>
     <div id="j-targets"></div>
     <div class="res" id="j-res" hidden></div>
   </section>
@@ -325,7 +346,12 @@ const CARDS = {
  skip:{e:"⏭️", n:"Skip", d:"Banked. Use it on any one later question to be marked right without answering."},
  coal:{e:"🪨", n:"Lump of coal", d:"Nothing. Better luck next time."}
 };
+const LOOK = {double:["#d1453b","Uncommon"], pick:["#8a55c9","Uncommon"], robin:["#3f9a5f","Uncommon"], time:["#3f8fd0","Common"], shield:["#6f8fae","Uncommon"], gift:["#e0a932","Common"],
+  plus1:["#2fa39a","Common"], minus1:["#e07b2e","Common"], swap:["#d24a9c","Rare"], skip:["#5a63d6","Uncommon"], coal:["#7d7d86","Common"]};
+const cardEl = (card, cls) => h("div", {class:"jc " + (cls || ""), style:"--c:" + LOOK[card][0]}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, LOOK[card][1])), h("div", {class:"art"}, h("span", null, CARDS[card].e)), h("div", {class:"nm"}, CARDS[card].n));
+const cardBack = (cls, label, art) => h("div", {class:"jc back " + (cls || "")}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, "?")), h("div", {class:"art"}, h("span", null, art || "🎄")), h("div", {class:"nm"}, label || "Secret"));
 const DEAL = {double:3, pick:3, robin:2, time:3, shield:2, gift:2, plus1:3, minus1:2, swap:1, skip:3, coal:2}; // how common each card is
+const SECRET = {shield:1, skip:1, double:1, time:1}; // cards that are held, and only revealed when they do something
 const JOKER_EVERY = [[0,"No jokers"],[1,"After every round"],[2,"Every 2nd round"],[3,"Every 3rd round"]];
 
 /* ---------- State ---------- */
@@ -593,13 +619,19 @@ function renderHost(){
     kids.push(h("div", {class:"stage"}, h("div", {class:"lobby"}, left, right)),
       h("div", {class:"ctl"}, h("p", {class:"note", style:"margin:0"}, "Starting clears the answers and scores from the last quiz. Teams stay."), h("button", {class:"primary", type:"button", onclick:next, disabled:!on.length}, "Start the quiz")));
   } else if (S.phase === "joker"){
-    const res = resolve(), cards = res.docs.filter(j => j.r === S.r), up = timeUp(), played = cards.filter(j => j.played).length, sig = S.game + ":" + S.r + ":" + played;
-    if (sig !== stung){ if (stung.split(":")[1] === String(S.r) && played) sfx.card(); stung = sig; }
-    kids.push(h("div", {class:"stage"}, h("div", {class:"head"}, h("p", {class:"eyebrow"}, "Joker cards · after round " + (pos(S.r) + 1)), clock),
-      h("div", {class:"bigq"}, "Check your phones"), h("p", {class:"note"}, "Every team has been dealt a card. Some take effect straight away. Others need you to pick a team before the clock runs out."),
-      h("div", {class:"chips"}, cards.map(j => { const C = CARDS[j.card], note = res.note[j.k];
-        return h("div", {class:"chip jcard" + (j.played ? (note ? " lose" : " in") : "")}, h("span", {class:"n"}, tname(j.team)),
-          j.played ? [h("span", {class:"cn"}, C.e + " " + C.n), h("span", {class:"a"}, describe(j, res))] : h("span", {class:"a"}, up ? "Ran out of time. The card is lost." : "choosing a team…")); }))));
+    // Nothing is shown until every card has been played or the time is up, so nobody knows who is holding a steal.
+    // Cards kept for later (shield, skip, double, extra time) stay secret even then, and show themselves when they are used.
+    const res = resolve(), cards = res.docs.filter(j => j.r === S.r), up = timeUp(), shown = up || cards.every(j => j.played), sig = S.game + ":" + S.r + ":" + shown;
+    if (sig !== stung){ if (shown && stung === S.game + ":" + S.r + ":false") sfx.card(); stung = sig; }
+    kids.push(h("div", {class:"stage"}, h("div", {class:"head"}, h("p", {class:"eyebrow"}, "Joker cards · after round " + (pos(S.r) + 1)), shown ? null : clock),
+      h("div", {class:"bigq"}, shown ? "The cards are played" : "Check your phones"),
+      h("p", {class:"note"}, shown ? "Some teams are keeping a card up their sleeve. You'll find out what it is when they use it." : "Every team has been dealt a secret card. If yours needs a target, pick a team before the clock runs out. All is revealed when the time is up."),
+      h("div", {class:"hand"}, cards.map((j,n) => { const note = res.note[j.k], secret = SECRET[j.card], delay = "animation-delay:" + (n * .12).toFixed(2) + "s";
+        const slot = (card, text, bad) => h("div", {class:"slot", style:delay}, h("div", {class:"who"}, tname(j.team)), card, h("div", {class:"jdesc" + (bad ? " bad" : "")}, text));
+        if (!shown) return slot(cardBack("", "Secret"), "Holding a card.");
+        if (secret) return slot(cardBack("", "Secret", "🤫"), "Kept for later.");
+        if (!j.played) return slot(cardEl(j.card), "Ran out of time. The card is lost.", true);
+        return slot(cardEl(j.card), describe(j, res), !!note); }))));
     kids.push(ctl(nextRound() != null ? "Next round: " + ROUNDS[nextRound()].name : "Final result", true));
   } else if (S.phase === "play" && T === "sketch"){
     const n = S.ord.length;
@@ -701,14 +733,16 @@ function renderSheet(){
 
 /* ---------- Phone view: joker cards ---------- */
 function renderJoker(){
-  const k = key(myId, S.r), j = jokers[k], C = j && CARDS[j.card], up = timeUp(), choosing = !!(C && C.target && !j.played && !up);
-  $("j-e").textContent = C ? C.e : "🃏"; $("j-n").textContent = C ? C.n : "Watch the big screen"; $("j-d").textContent = C ? C.d : "The joker cards are being dealt.";
+  const k = key(myId, S.r), j = jokers[k], C = j && CARDS[j.card], up = timeUp(), choosing = !!(C && C.target && !j.played && !up), slot = $("j-card"), which = C ? j.card : "none";
+  if (slot.dataset.card !== which){ slot.dataset.card = which; slot.replaceChildren(C ? cardEl(j.card, "big") : cardBack("big", "Wait", "🃏")); } // only rebuilt when the card changes, so it keeps bobbing
+  const note = C && resolve().note[k], lost = C && C.target && !j.played && up;
+  $("j-d").textContent = !C ? "The joker cards are being dealt. Watch the big screen." : lost ? "Out of time. The card is lost." : j.played && (C.target || note) ? describe(j, resolve()) : C.d + (SECRET[j.card] ? " Nobody else can see it." : "");
+  $("j-d").classList.toggle("bad", !!(note || lost));
   $("jclock").hidden = !choosing; if (choosing) clockText($("jclock"));
   const others = choosing ? phoneIds().filter(id => id !== myId) : [], box = $("j-targets"), sig = others.join(",");
   if (box.dataset.sig !== sig){ box.dataset.sig = sig; box.replaceChildren(...others.map(id => h("button", {type:"button", onclick:() => { const d = Object.assign({}, jokers[k], {played:true, target:id, at:Date.now()}); jokers[k] = d; put("jokers/" + k, d); renderPlay(); }},
     (j.card === "swap" ? "Swap with " : "Steal from ") + tname(id)))); }
-  const text = !C ? "" : j.played ? describe(j, resolve()) : C.target && up ? "Out of time. The card is lost." : "";
-  $("j-res").hidden = !text || !(C.target || resolve().note[k]); $("j-res").textContent = text;
+  $("j-res").hidden = true;
 }
 
 /* ---------- Phone view: the sketch round ---------- */
