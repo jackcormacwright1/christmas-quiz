@@ -97,6 +97,7 @@ td input{width:4.5em;text-align:right;padding:.3em .4em}
 #play{padding:18px 16px 60px;max-width:560px;margin:0 auto}
 #play{min-height:85vh}
 #play.topsy{transform:rotate(180deg)}
+#play.glass{transform:scaleX(-1)}
 #play h2{font-family:var(--festive);font-size:2rem;color:var(--brass);margin-bottom:.3em}
 .banner{border:1px solid var(--berry);background:#3a1f1c;border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:.92rem}
 .pclock{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;font-family:var(--display);font-weight:800;font-size:1.4rem;color:var(--brass);font-variant-numeric:tabular-nums}
@@ -357,15 +358,16 @@ const CARDS = {
  peek:{e:"👀", n:"Peek", d:"Secretly look at another team's card.", target:true, verb:"Peek at "},
  trade:{e:"🎴", n:"Trade", d:"Take another team's card, unseen. If it has already been played, you get nothing.", target:true, verb:"Trade with "},
  mirror:{e:"🪞", n:"Mirror", d:"The next card played against you bounces back onto the team that played it."},
- flip:{e:"🙃", n:"Topsy-turvy", d:"Pick a team. Their phone screen is upside down for the whole of the next round.", target:true, verb:"Flip "},
+ flip:{e:"🙃", n:"Topsy-turvy", d:"Your phone screen is upside down for the whole of the next round."},
+ glass:{e:"↔️", n:"Looking glass", d:"Your phone screen is mirrored, left to right, for the whole of the next round."},
  box:{e:"📦", n:"Mystery box", d:"Sealed until the final scores. It might be worth 5 points, or it might cost you 3. Nobody knows which, not even you."}
 };
 const LOOK = {double:["#d1453b","Uncommon"], pick:["#8a55c9","Uncommon"], robin:["#3f9a5f","Uncommon"], time:["#3f8fd0","Common"], shield:["#6f8fae","Uncommon"], gift:["#e0a932","Common"],
   plus1:["#2fa39a","Common"], minus1:["#e07b2e","Common"], swap:["#d24a9c","Rare"], skip:["#5a63d6","Uncommon"], coal:["#7d7d86","Common"],
-  coin:["#d9a520","Common"], give:["#c8443c","Common"], peek:["#2f8f7f","Uncommon"], trade:["#b3312b","Rare"], mirror:["#8fb8d8","Rare"], flip:["#7a5cd6","Uncommon"], box:["#a9773f","Rare"]};
+  coin:["#d9a520","Common"], give:["#c8443c","Common"], peek:["#2f8f7f","Uncommon"], trade:["#b3312b","Rare"], mirror:["#8fb8d8","Rare"], flip:["#7a5cd6","Uncommon"], glass:["#3aa6b9","Uncommon"], box:["#a9773f","Rare"]};
 const cardEl = (card, cls) => h("div", {class:"jc " + (cls || ""), style:"--c:" + LOOK[card][0]}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, LOOK[card][1])), h("div", {class:"art"}, h("span", null, CARDS[card].e)), h("div", {class:"nm"}, CARDS[card].n));
 const cardBack = (cls, label, art) => h("div", {class:"jc back " + (cls || "")}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, "?")), h("div", {class:"art"}, h("span", null, art || "🎄")), h("div", {class:"nm"}, label || "Secret"));
-const DEAL = {double:3, pick:3, robin:2, time:3, shield:2, gift:2, plus1:3, minus1:2, swap:1, skip:3, coal:2, coin:4, give:2, peek:2, trade:2, mirror:2, flip:3, box:2}; // how common each card is
+const DEAL = {double:3, pick:3, robin:2, time:3, shield:2, gift:2, plus1:3, minus1:2, swap:1, skip:3, coal:2, coin:4, give:2, peek:2, trade:2, mirror:2, flip:2, glass:2, box:2}; // how common each card is
 const SECRET = {shield:1, skip:1, double:1, time:1, mirror:1, box:1}; // cards that are held, and only revealed when they do something
 const JOKER_EVERY = [[0,"No jokers"],[1,"After every round"],[2,"Every 2nd round"],[3,"Every 3rd round"]];
 
@@ -412,7 +414,7 @@ const secsLeft = () => Math.max(0, Math.ceil((S.end - Date.now()) / 1000));
 const qSecs = r => type(r) === "clues" ? Math.max(10, Math.round(S.t / 2)) : S.t; // each clue gets half the usual time
 const held = (t, card, r) => Object.keys(jokers).some(k => { const j = jokers[k]; return j && j.team === t && j.card === card && j.for === r; });
 const doubled = (t,r) => held(t, "double", r), extraTime = (t,r) => held(t, "time", r);
-const upsideDown = (t,r) => resolve().flips.some(f => f.team === t && f.r === r);
+const screenMode = (t,r) => { const f = resolve().flips.find(f => f.team === t && f.r === r); return f ? f.kind : ""; }; // "flip", "glass" or ""
 const myBonus = () => S.phase === "play" && extraTime(myId, S.r) ? BONUS_MS : 0;
 const myTimeUp = () => { const b = myBonus(); return b ? clockOn() && Date.now() >= S.end + b : timeUp(); }; // the clock as this phone sees it
 const sk = { drawer:k => S.ord[k], guesser:k => S.ord[(k + 1) % S.ord.length], prompt:k => SKETCH[(S.seed + k) % SKETCH.length] };
@@ -501,7 +503,7 @@ function resolve(){ // what every joker card has done so far, taken in the order
     else if (j.card === "coin") add(j.team, j.flip === "heads" ? 3 : -2);
     else if (j.card === "give" && teams[j.target]) add(j.target, 2);
     else if (j.card === "box"){ if (S.phase === "done"){ add(j.team, +j.box || 0); boxes.push(j); } } // only opened at the very end
-    else if (j.card === "flip" && teams[j.target]){ const g = guard(j.target, j.k); if (!g) flips.push({team:j.target, r:j.for}); else if (g === "mirror") flips.push({team:j.team, r:j.for}); }
+    else if (j.card === "flip" || j.card === "glass") flips.push({team:j.team, r:j.for, kind:j.card}); // these land on the team that was dealt them
     else if (j.card === "pick" && teams[j.target]){ const g = guard(j.target, j.k); if (!g){ add(j.team, 2); add(j.target, -2); } else if (g === "mirror"){ add(j.team, -2); add(j.target, 2); } }
     else if (j.card === "robin" && teams[j.from] && teams[j.to] && j.from !== j.to){ const g = j.from === j.team ? "" : guard(j.from, j.k);
       if (!g){ add(j.from, -2); add(j.to, 2); } else if (g === "mirror"){ add(j.team, -2); add(j.to, 2); } }
@@ -517,7 +519,8 @@ function describe(j, res){
     : j.card === "coin" ? (j.flip === "heads" ? "Heads! Wins 3 points." : "Tails. Loses 2 points.")
     : j.card === "give" ? "Gives 2 points to " + T + (j.auto ? ", picked at random." : ".")
     : j.card === "peek" ? "Peeked at " + T + "'s card."
-    : j.card === "flip" ? "Turns " + T + "'s screen upside down for the next round."
+    : j.card === "flip" ? "Plays the next round with an upside-down screen."
+    : j.card === "glass" ? "Plays the next round with a mirrored screen."
     : j.card === "trade" ? "Tried to trade with " + T + ", but that card had already been played." : C.d;
   const n = res.note[key(j.team, j.r)]; return n ? text + " " + n : text;
 }
@@ -573,7 +576,7 @@ function deal(){ // one random card per team; the team in last place never gets 
   if (ids.some(id => jokers[key(id, S.r)])) return; // already dealt for this round
   ids.forEach((id, n) => {
     const pool = [];
-    for (const c in DEAL){ if (c === "time" && (!S.t || type(nextR) === "stake")) continue; if (id === last && (c === "coal" || c === "minus1")) continue; for (let i = 0; i < DEAL[c]; i++) pool.push(c); }
+    for (const c in DEAL){ if (c === "time" && (!S.t || type(nextR) === "stake")) continue; if (id === last && (c === "coal" || c === "minus1" || c === "flip" || c === "glass")) continue; for (let i = 0; i < DEAL[c]; i++) pool.push(c); }
     const card = pool[Math.floor(Math.random() * pool.length)], doc = {team:id, r:S.r, card, played:!CARDS[card].target, at:now + n, for:nextR};
     if (card === "robin"){ doc.from = first; doc.to = last; }
     if (card === "coin") doc.flip = Math.random() < .5 ? "heads" : "tails";
@@ -636,7 +639,8 @@ function renderHost(){
   const addTime = clockOn() ? h("button", {type:"button", onclick:() => setState({end:Math.max(Date.now(), S.lk ? 0 : S.end) + 15000, lk:false})}, "Add 15 seconds") : null;
   const ctl = (nextLabel, canBack) => h("div", {class:"ctl"}, h("div", {class:"grp"}, h("button", {type:"button", onclick:back, disabled:!canBack}, "Back"), addTime), h("button", {class:"primary", type:"button", onclick:next}, nextLabel));
   const perks = () => { const d = ids.filter(id => doubled(id, S.r)).map(tname), x = S.t ? ids.filter(id => extraTime(id, S.r)).map(tname) : [], bits = [];
-    const u = ids.filter(id => upsideDown(id, S.r)).map(tname); if (u.length) bits.push("Playing upside down this round: " + u.join(", ") + ".");
+    const u = ids.filter(id => screenMode(id, S.r) === "flip").map(tname), m = ids.filter(id => screenMode(id, S.r) === "glass").map(tname);
+    if (u.length) bits.push("Playing upside down this round: " + u.join(", ") + "."); if (m.length) bits.push("Playing in mirror writing: " + m.join(", ") + ".");
     if (d.length) bits.push("Double points this round: " + d.join(", ") + "."); if (x.length) bits.push("10 extra seconds: " + x.join(", ") + ". Give them a moment after the clock stops.");
     return bits.length ? h("p", {class:"note perk"}, bits.join(" ")) : null; };
   if (S.phase === "lobby"){
@@ -767,7 +771,7 @@ function renderSheet(){
   const r = S.r, R = ROUNDS[r], T = R.type; if (sheetR !== r) buildSheet(r);
   const open = S.phase === "play", upto = S.q, timed = open && clockOn(), up = timed && myTimeUp(), bonus = myBonus(), canSkip = open && skipsLeft(myId) > 0;
   $("sheet-eyebrow").textContent = "Round " + (pos(r)+1) + " of " + active().length; $("sheet-h").textContent = R.name;
-  $("sheet-p").textContent = open ? R.blurb + (upsideDown(myId, r) ? " A joker has turned your screen upside down for this round." : "") + (doubled(myId, r) ? " Your score this round is doubled." : "") + (bonus && S.t ? " You have 10 extra seconds on each question." : "") : "Answers are locked. Marks appear as the host goes through them.";
+  $("sheet-p").textContent = open ? R.blurb + (screenMode(myId, r) === "flip" ? " Your joker has turned your screen upside down for this round." : screenMode(myId, r) === "glass" ? " Your joker has mirrored your screen for this round." : "") + (doubled(myId, r) ? " Your score this round is doubled." : "") + (bonus && S.t ? " You have 10 extra seconds on each question." : "") : "Answers are locked. Marks appear as the host goes through them.";
   $("pclock").hidden = !timed; if (timed) clockText($("pclock"), bonus);
   R.qs.forEach((Q,i) => {
     const it = $("item-" + i), staking = T === "stake" && open && i === upto && S.st === 0, skip = !!(mySkip[r] && mySkip[r][i]), locked = T === "clues" && myLock[r] && myLock[r][i] != null;
@@ -827,7 +831,7 @@ function paint(){
   strokes.forEach(s => { ctx.beginPath(); ctx.moveTo(s[0] * .6, s[1] * .6); for (let i = 2; i + 1 < s.length; i += 2) ctx.lineTo(s[i] * .6, s[i+1] * .6); if (s.length === 2) ctx.lineTo(s[0] * .6 + .1, s[1] * .6); ctx.stroke(); });
 }
 function saveDrawing(now){ clearTimeout(drawTimer); const send = () => put("draw/" + key(myId, S.r), {s:strokes}); if (now) send(); else drawTimer = setTimeout(send, 600); }
-function padXY(e){ const b = pad.getBoundingClientRect(), p = padRaw(e, b); return $("play").classList.contains("topsy") ? [1000 - p[0], 1000 - p[1]] : p; }
+function padXY(e){ const b = pad.getBoundingClientRect(), p = padRaw(e, b); const c = $("play").classList; return c.contains("topsy") ? [1000 - p[0], 1000 - p[1]] : c.contains("glass") ? [1000 - p[0], p[1]] : p; }
 function padRaw(e, b){ return [Math.max(0, Math.min(1000, Math.round((e.clientX - b.left) / b.width * 1000))), Math.max(0, Math.min(1000, Math.round((e.clientY - b.top) / b.height * 1000)))]; }
 pad.addEventListener("pointerdown", e => { if (!canDraw() || nPoints() > 2400) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch(x){} live = padXY(e); strokes.push(live); paint(); });
 pad.addEventListener("pointermove", e => { if (!live) return; const p = padXY(e), n = live.length; if (Math.hypot(p[0] - live[n-2], p[1] - live[n-1]) < 7 || nPoints() > 2500) return; live.push(p[0], p[1]); paint(); });
@@ -873,7 +877,8 @@ function renderPlay(){
   const j = joined(), ready = j && gotState, phase = S.phase, T = type(S.r);
   const showSketch = ready && phase === "play" && T === "sketch", showSheet = ready && !showSketch && (phase === "play" || phase === "mark"), showBoard = ready && (phase === "scores" || phase === "done"), showJoker = ready && phase === "joker";
   const intro = phase === "intro";
-  $("play").classList.toggle("topsy", ready && (phase === "play" || phase === "mark") && upsideDown(myId, S.r));
+  const mode = ready && (phase === "play" || phase === "mark") ? screenMode(myId, S.r) : "";
+  $("play").classList.toggle("topsy", mode === "flip"); $("play").classList.toggle("glass", mode === "glass");
   $("join").hidden = j; $("wait").hidden = !(j && (!gotState || phase === "lobby" || intro)); $("sheet").hidden = !showSheet; $("sketch").hidden = !showSketch; $("joker").hidden = !showJoker; $("board").hidden = !showBoard;
   if (!j) renderMascots();
   if (j && !gotState){ $("wait-h").textContent = "Connecting…"; $("wait-p").textContent = ""; }
