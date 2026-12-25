@@ -109,6 +109,21 @@ td input{width:4.5em;text-align:right;padding:.3em .4em}
 #pad.shut{opacity:.6}
 .prompt{font-family:var(--display);font-weight:800;font-size:1.6rem;color:var(--brass);margin:.1em 0 .2em}
 #play table{font-size:1rem}
+.mgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.mgrid button{padding:.25em 0;font-size:1.5rem;line-height:1.2}
+.mgrid button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass)}
+.mgrid button:disabled{opacity:.2}
+ol.clues{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px}
+ol.clues li{display:grid;grid-template-columns:5.5em 1fr;gap:12px;align-items:baseline}
+ol.clues b{color:var(--brass);font-family:var(--display);font-size:.8em;white-space:nowrap}
+.stage ol.clues{font-size:clamp(1.2rem,2.6vw,2rem);gap:18px;margin-bottom:24px}
+.skipb{width:100%;margin-top:8px;border-style:dashed}
+.lockb{width:100%;margin-top:8px}
+.perk{color:var(--brass)}
+.chip.jcard{min-width:240px;max-width:340px}.chip .cn{display:block;font-family:var(--display);font-weight:800;color:var(--brass);margin:2px 0}
+.jbig{border:2px solid var(--brass);background:var(--panel);border-radius:18px;padding:22px 18px;text-align:center;margin-top:12px}
+.jbig .je{font-size:4rem;line-height:1.1}.jbig p{margin:.3em 0 0}
+#j-targets{display:grid;gap:8px;margin-top:14px}
 </style>
 </head>
 <body>
@@ -118,6 +133,7 @@ td input{width:4.5em;text-align:right;padding:.3em .4em}
   <h1>Christmas quiz</h1>
   <div class="right">
     <span id="status" class="muted">Connecting…</span>
+    <button id="mute" type="button" hidden>Sound on</button>
     <button id="endquiz" type="button" hidden>End quiz</button>
     <button id="gohome" type="button" hidden>Home screen</button>
     <button id="switch" type="button">Phone view</button>
@@ -132,7 +148,12 @@ td input{width:4.5em;text-align:right;padding:.3em .4em}
   <section id="join">
     <h2>Join the quiz</h2>
     <p class="muted">Pick a team name. One phone per team.</p>
-    <form id="joinform"><div class="row"><input id="teamname" maxlength="30" placeholder="Team name" autocomplete="off" aria-label="Team name"><button class="primary" type="submit">Join</button></div></form>
+    <form id="joinform">
+      <input id="teamname" maxlength="30" placeholder="Team name" autocomplete="off" aria-label="Team name">
+      <p class="muted" style="margin:14px 0 6px">Pick a mascot.</p>
+      <div id="mascots" class="mgrid"></div>
+      <button class="primary" id="joinbtn" type="submit" style="width:100%;margin-top:14px">Join</button>
+    </form>
   </section>
   <section id="wait" hidden><h2 id="wait-h"></h2><p class="muted" id="wait-p"></p></section>
   <section id="sheet" hidden>
@@ -156,6 +177,13 @@ td input{width:4.5em;text-align:right;padding:.3em .4em}
     <div id="sk-guess" class="item" hidden><label for="a-guess">What is it?</label><input id="a-guess" autocomplete="off" autocapitalize="off" placeholder="Your guess"></div>
     <div class="res" id="sk-res" hidden></div>
   </section>
+  <section id="joker" hidden>
+    <p class="eyebrow">Joker card</p>
+    <div id="jclock" class="pclock" hidden></div>
+    <div class="jbig"><div class="je" id="j-e"></div><h2 id="j-n"></h2><p id="j-d"></p></div>
+    <div id="j-targets"></div>
+    <div class="res" id="j-res" hidden></div>
+  </section>
   <section id="board" hidden><h2 id="board-h">Scores</h2><div id="board-t" class="scroll"></div></section>
 </main>
 
@@ -176,15 +204,16 @@ const PAGE_URL = /^https?:/.test(location.protocol) ? location.origin + location
    rare     any valid answer scores, and the fewer teams that gave it the more it scores
    hive     no right answer: you score a point for every other team that wrote the same thing
    sketch   every team draws a secret prompt, then one other team guesses each drawing
+   clues    three clues that get easier: the earlier you lock in, the more a right answer is worth
    stake    teams see the topic, stake 1 to 5 points, then answer: right wins the stake, wrong loses it */
 const ROUNDS = [
- {name:"Say what you see", type:"text", blurb:"Each set of pictures spells out a Christmas song or film. One point each.", emoji:true, qs:[
-  {q:"⏮️ 🎄", a:"Last Christmas", ok:["last christmas","last xmas"]},
-  {q:"🧚 🗽", a:"Fairytale of New York", ok:["fairytale of new york","fairy tale of new york","fairytale in new york"]},
-  {q:"🐻‍❄️ 🚂", a:"The Polar Express", ok:["polar express"]},
-  {q:"🚶 ☁️", a:"Walking in the Air", ok:["walking in the air"]},
-  {q:"✨ 3️⃣4️⃣ 🛣️", a:"Miracle on 34th Street", ok:["miracle on 34th street","miracle on 34th","miracle on thirty fourth"]},
-  {q:"🛑 🐎", a:"Stop the Cavalry", ok:["stop the cavalry","stop the calvary"]}
+ {name:"Three clues", type:"clues", blurb:"Each answer is something Christmassy, described in three clues that get easier. Lock in after the first clue for 3 points, the second for 2, or the third for 1. You only get one go.", qs:[
+  {clues:["My name is often said to come from old words meaning “dung on a twig”.","I'm a parasite that grows on apple, lime and poplar trees.","People kiss underneath me at Christmas."], a:"Mistletoe", ok:["mistletoe","misletoe","mistltoe"]},
+  {clues:["I was created in 1939 by a copywriter, for an American department store's giveaway booklet.","A 1949 song about me was a huge hit for Gene Autry.","My red nose lights the way for Santa's sleigh."], a:"Rudolph", ok:["rudolph","rudolf"]},
+  {clues:["I belong to the cabbage family and grow in a spiral up a tall stalk.","I'm named after a European capital city.","I'm the small green vegetable that divides the Christmas dinner table."], a:"Brussels sprouts", ok:["sprout"]},
+  {clues:["I was published on 19 December 1843, and the first print run had sold out by Christmas Eve.","My chapters are called staves.","My main character is a miser who is visited by ghosts."], a:"A Christmas Carol", ok:["christmas carol","xmas carol"]},
+  {clues:["I was invented in London in the 1840s by a confectioner called Tom Smith.","He got the idea from French sweets wrapped in a twist of paper.","Two people pull me and I go bang."], a:"A Christmas cracker", ok:["cracker"]},
+  {clues:["Good King Wenceslas looked out on me.","In Ireland I'm known as St Stephen's Day.","I'm the 26th of December."], a:"Boxing Day", ok:["boxing day","st stephens day","saint stephens day","stephens day","feast of stephen","26th december","26 december","december 26"]}
  ]},
  {name:"Spot the lie", type:"choice", blurb:"Three statements. Two are true. Pick the one that is false. One point each.", qs:[
   {q:"Which of these is false?", opts:["“Jingle Bells” was the first song broadcast from space.","Rudolph is one of the reindeer named in the 1823 poem “A Visit from St Nicholas”.","Tinsel was originally made from real silver."], ok:"B", a:"B is the lie. Rudolph was invented in 1939 for a department store giveaway."},
@@ -280,20 +309,37 @@ const SKETCH = [
  {p:"The three wise men", ok:["wise men","wisemen","three kings","magi"]}, {p:"Pulling a cracker", ok:["cracker"]}, {p:"A Christmas jumper", ok:["jumper","sweater"]},
  {p:"Carol singers", ok:["carol"]}, {p:"An advent calendar", ok:["advent"]}, {p:"Brussels sprouts", ok:["sprout"]}
 ];
-const LETTERS = ["A","B","C","D"], TIMES = [0,20,30,45,60], DRAW_SECS = 75, SKETCH_PTS = 3;
+const LETTERS = ["A","B","C","D"], TIMES = [0,20,30,45,60], DRAW_SECS = 75, SKETCH_PTS = 3, JOKER_SECS = 25, BONUS_MS = 10000;
+const MASCOTS = ["🎅","🤶","🦌","⛄","🎄","🎁","🔔","🕯️","🧦","🍪","🥧","🦃","🐧","🧝","⭐","❄️","🧣","🍷","🦊","🦉","👑","🐑","🥕","🧀"];
+// Joker cards. Cards with target:true need the team to choose another team; the rest take effect as soon as they are dealt.
+const CARDS = {
+ double:{e:"✖️", n:"Double up", d:"Your score in the next round is doubled."},
+ pick:{e:"🧤", n:"Pickpocket", d:"Steal 2 points from a team of your choice.", target:true},
+ robin:{e:"🏹", n:"Robin Hood", d:"2 points move from the team in first place to the team in last place."},
+ time:{e:"⏳", n:"Extra time", d:"You get 10 more seconds on every question in the next round."},
+ shield:{e:"🛡️", n:"Shield", d:"Blocks the next card played against you."},
+ gift:{e:"🎁", n:"Santa's gift", d:"2 points, no strings."},
+ plus1:{e:"🧦", n:"Stocking filler", d:"1 free point."},
+ minus1:{e:"🔥", n:"Burnt the turkey", d:"You lose 1 point."},
+ swap:{e:"🔀", n:"Swap", d:"Swap your score from the round just played with another team's.", target:true},
+ skip:{e:"⏭️", n:"Skip", d:"Banked. Use it on any one later question to be marked right without answering."},
+ coal:{e:"🪨", n:"Lump of coal", d:"Nothing. Better luck next time."}
+};
+const DEAL = {double:3, pick:3, robin:2, time:3, shield:2, gift:2, plus1:3, minus1:2, swap:1, skip:3, coal:2}; // how common each card is
+const JOKER_EVERY = [[0,"No jokers"],[1,"After every round"],[2,"Every 2nd round"],[3,"Every 3rd round"]];
 
 /* ---------- State ---------- */
 // t = seconds per question (0 = no timer), end = when the current question closes, lk = closed by the host screen, off = rounds left out,
-// st = step inside a question (stake: 0 staking, 1 answering; sketch: 0 guessing, 1 revealed), ord + seed = who draws what in the sketch round
-let S = {phase:"lobby", r:0, q:0, st:0, t:30, end:0, lk:false, off:{}, ord:[], seed:0, game:""};
-let teams = {}, answers = {}, marks = {}, draws = {};
+// st = step inside a question (stake: 0 staking, 1 answering; sketch: 0 guessing, 1 revealed; clues: which clue is showing, 0 to 2), ord + seed = who draws what in the sketch round
+let S = {phase:"lobby", r:0, q:0, st:0, t:30, end:0, lk:false, off:{}, ord:[], seed:0, game:"", jk:1}; // jk = deal joker cards after every jk-th round (0 = never)
+let teams = {}, answers = {}, marks = {}, draws = {}, jokers = {};
 let gotState = false, online = false, fails = 0, cantSave = false;
 let view = "play", armed = false, roundsOpen = false;
 const $ = id => document.getElementById(id);
 const key = (t,r) => t + "_" + r;
 const ls = { get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }, set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} } };
 const lsObj = k => { try{ return JSON.parse(ls.get(k) || "{}") || {} }catch(e){ return {} } };
-let myId = ls.get("xq-id"), myName = ls.get("xq-name"), myAns = lsObj("xq-ans"), myStk = lsObj("xq-stk");
+let myId = ls.get("xq-id"), myName = ls.get("xq-name"), myMascot = ls.get("xq-m") || "", myAns = lsObj("xq-ans"), myStk = lsObj("xq-stk"), myLock = lsObj("xq-c"), mySkip = lsObj("xq-k");
 
 function h(tag, attrs, ...kids){
   const e = document.createElement(tag);
@@ -314,14 +360,19 @@ function drawing(strokes){
   return s;
 }
 const type = r => ROUNDS[r].type;
-const phoneIds = () => Object.keys(teams).filter(id => !teams[id].manual).sort();
-const tname = id => (teams[id] && teams[id].name) || "A team";
+const phoneIds = () => Object.keys(teams).sort();
+const tname = id => { const t = teams[id]; return t ? (t.m ? t.m + " " : "") + (t.name || "Team") : "A team"; };
 const maxQ = r => type(r) === "sketch" ? S.ord.length : ROUNDS[r].qs.length - 1;
 const active = () => ROUNDS.map((_,i) => i).filter(i => !S.off[i]);
 const pos = r => { const p = active().indexOf(r); return p < 0 ? 0 : p; };
-const clockOn = () => S.t > 0 && S.phase === "play" && !(type(S.r) === "stake" && S.st === 0) && !(type(S.r) === "sketch" && S.q >= 1 && S.st === 1);
+const clockOn = () => S.phase === "joker" || (S.t > 0 && S.phase === "play" && !(type(S.r) === "stake" && S.st === 0) && !(type(S.r) === "sketch" && S.q >= 1 && S.st === 1));
 const timeUp = () => clockOn() && (S.lk || Date.now() >= S.end);
 const secsLeft = () => Math.max(0, Math.ceil((S.end - Date.now()) / 1000));
+const qSecs = r => type(r) === "clues" ? Math.max(10, Math.round(S.t / 2)) : S.t; // each clue gets half the usual time
+const held = (t, card, r) => Object.keys(jokers).some(k => { const j = jokers[k]; return j && j.team === t && j.card === card && j.for === r; });
+const doubled = (t,r) => held(t, "double", r), extraTime = (t,r) => held(t, "time", r);
+const myBonus = () => S.phase === "play" && extraTime(myId, S.r) ? BONUS_MS : 0;
+const myTimeUp = () => { const b = myBonus(); return b ? clockOn() && Date.now() >= S.end + b : timeUp(); }; // the clock as this phone sees it
 const sk = { drawer:k => S.ord[k], guesser:k => S.ord[(k + 1) % S.ord.length], prompt:k => SKETCH[(S.seed + k) % SKETCH.length] };
 
 /* ---------- Saving: one write at a time per document, latest wins ---------- */
@@ -358,6 +409,7 @@ function auto(t,r,i){
   const R = ROUNDS[r], Q = R.qs[i], v = ans(t,r,i);
   if (R.type === "stake"){ const n = norm(v), right = n !== "" && (Q.all ? Q.all.every(o => n.includes(norm(o))) : Q.ok.some(o => hit(n, o))); return right ? stakeOf(t,r,i) : -stakeOf(t,r,i); }
   if (v === "") return 0;
+  if (R.type === "clues"){ const d = answers[key(t,r)], c = d && d.c && d.c[i] != null ? Math.max(0, Math.min(2, +d.c[i] || 0)) : 2; return Q.ok.some(o => hit(norm(v), o)) ? 3 - c : 0; }
   if (R.type === "choice") return v === Q.ok ? 1 : 0;
   if (R.type === "closest"){ const x = num(v); if (x == null) return 0; let best = Infinity;
     for (const id in teams){ const y = num(ans(id,r,i)); if (y != null) best = Math.min(best, Math.abs(y - Q.n)); }
@@ -370,13 +422,16 @@ function auto(t,r,i){
     return Math.min(3, n - 1); }
   const n = norm(v); return Q.ok.some(o => hit(n, o)) ? 1 : 0;
 }
-function pts(t,r,i){ const m = marks[key(t,r)]; if (m && m.o && m.o[i] != null) return +m.o[i] || 0; return auto(t,r,i); }
+const skipped = (t,r,i) => { const d = answers[key(t,r)]; return !!(d && d.k && d.k[i]); };
+const full = (t,r,i) => { const T = type(r); return T === "stake" ? stakeOf(t,r,i) : T === "text" || T === "choice" ? 1 : 3; }; // what a skipped question is worth
+function pts(t,r,i){ const m = marks[key(t,r)]; if (m && m.o && m.o[i] != null) return +m.o[i] || 0; return skipped(t,r,i) ? full(t,r,i) : auto(t,r,i); }
+function skipsLeft(t){ let n = 0; for (const k in jokers){ const j = jokers[k]; if (j && j.team === t && j.card === "skip") n++; }
+  for (const k in answers){ const d = answers[k]; if (d && d.team === t && d.k) n -= Object.keys(d.k).length; } return n; }
 function sketchRight(r,k){
   const m = marks[key(sk.drawer(k), r)]; if (m && m.o && m.o[0] != null) return !!(+m.o[0]);
   const g = norm(ans(sk.guesser(k), r, 0)); return !!g && sk.prompt(k).ok.some(o => hit(g, o));
 }
 function roundTotal(t,r){
-  if (teams[t] && teams[t].manual){ const m = marks[key(t,r)]; return m ? (+m.t || 0) : 0; }
   let s = 0;
   if (type(r) === "sketch"){ S.ord.forEach((_,k) => { if (S.ord.length > 1 && sketchRight(r,k)){ if (sk.drawer(k) === t) s += SKETCH_PTS; if (sk.guesser(k) === t) s += SKETCH_PTS; } }); return s; }
   ROUNDS[r].qs.forEach((_,i) => s += pts(t,r,i)); return s;
@@ -387,31 +442,58 @@ function answerText(r,i){
   const top = Object.keys(tally).sort((a,b) => tally[b] - tally[a])[0];
   return top && tally[top] > 1 ? "Most popular in the room: " + top + " (" + tally[top] + " teams)" : "No two teams matched.";
 }
-const doneRounds = () => active().filter(i => (i < S.r || (i === S.r && (S.phase === "scores" || S.phase === "done"))) && !(type(i) === "sketch" && S.ord.length < 2));
+const roundScore = (t,r) => roundTotal(t,r) * (doubled(t,r) ? 2 : 1);
+function resolve(){ // what every joker card has done so far, taken in the order the cards were played
+  const adj = {}, note = {}, shields = {}, add = (t,n) => { adj[t] = (adj[t] || 0) + n; };
+  const docs = Object.keys(jokers).map(k => Object.assign({k}, jokers[k])).filter(j => CARDS[j.card] && teams[j.team]).sort((a,b) => (a.r - b.r) || ((+a.at || 0) - (+b.at || 0)));
+  const blocked = (victim, k) => { if (shields[victim] > 0){ shields[victim]--; note[k] = "Blocked by a shield."; return true; } return false; };
+  for (const j of docs){
+    if (!j.played) continue;
+    if (j.card === "shield") shields[j.team] = (shields[j.team] || 0) + 1;
+    else if (j.card === "gift") add(j.team, 2);
+    else if (j.card === "plus1") add(j.team, 1);
+    else if (j.card === "minus1") add(j.team, -1);
+    else if (j.card === "pick" && teams[j.target]){ if (!blocked(j.target, j.k)){ add(j.team, 2); add(j.target, -2); } }
+    else if (j.card === "robin" && teams[j.from] && teams[j.to] && j.from !== j.to){ if (j.from === j.team || !blocked(j.from, j.k)){ add(j.from, -2); add(j.to, 2); } }
+    else if (j.card === "swap" && teams[j.target]){ if (!blocked(j.target, j.k)){ const a = roundScore(j.team, j.r), b = roundScore(j.target, j.r); add(j.team, b - a); add(j.target, a - b); } }
+  }
+  return {adj, note, docs};
+}
+function describe(j, res){
+  const C = CARDS[j.card]; let text = j.card === "pick" ? "Steals 2 points from " + tname(j.target) + "." : j.card === "swap" ? "Swaps scores for the last round with " + tname(j.target) + "."
+    : j.card === "robin" ? (j.from === j.to ? "Nothing to move." : "2 points go from " + tname(j.from) + " to " + tname(j.to) + ".") : C.d;
+  const n = res.note[key(j.team, j.r)]; return n ? text + " " + n : text;
+}
+const doneRounds = () => active().filter(i => (i < S.r || (i === S.r && (S.phase === "scores" || S.phase === "joker" || S.phase === "done"))) && !(type(i) === "sketch" && S.ord.length < 2));
 function table(){
-  const done = doneRounds();
-  return Object.keys(teams).map(id => { let tot = 0; const per = done.map(r => { const x = roundTotal(id,r); tot += x; return x; }); return {id, name:teams[id].name || "Team", manual:!!teams[id].manual, per, tot}; })
+  const done = doneRounds(), adj = resolve().adj;
+  return Object.keys(teams).map(id => { let tot = adj[id] || 0; const per = done.map(r => { const x = roundScore(id,r); tot += x; return x; }); return {id, name:tname(id), per, jk:adj[id] || 0, tot}; })
     .sort((a,b) => b.tot - a.tot || a.name.localeCompare(b.name));
 }
-function boardEl(editable){
-  const rows = table(), done = doneRounds();
+function boardEl(){
+  const rows = table(), done = doneRounds(), anyJ = Object.keys(jokers).length > 0;
   if (!rows.length) return h("p", {class:"muted"}, "No teams yet.");
-  const t = h("table", null, h("tr", null, h("th", null, "#"), h("th", null, "Team"), done.map((_,k) => h("th", null, "R" + (k+1))), h("th", null, "Total")));
+  const t = h("table", null, h("tr", null, h("th", null, "#"), h("th", null, "Team"), done.map((_,k) => h("th", null, "R" + (k+1))), anyJ ? h("th", null, "Jokers") : null, h("th", null, "Total")));
   rows.forEach((row,i) => t.append(h("tr", null, h("td", null, i+1), h("td", null, row.name + (row.id === myId && view === "play" ? " (you)" : "")),
-    row.per.map((x,k) => { const r = done[k]; return h("td", null, editable && row.manual && r === S.r
-      ? h("input", {id:"man-" + row.id, type:"number", inputmode:"numeric", value:String(x), "aria-label":"Round score for " + row.name,
-          onchange: e => { const kk = key(row.id,r); marks[kk] = {team:row.id, r, o:{}, t:+e.target.value || 0}; put("marks/" + kk, marks[kk]); render(); }})
-      : x); }),
-    h("td", {class:"tot"}, row.tot))));
+    row.per.map((x,k) => h("td", null, x + (doubled(row.id, done[k]) ? " ×2" : ""))), anyJ ? h("td", null, signed(row.jk)) : null, h("td", {class:"tot"}, row.tot))));
   return t;
 }
 
 /* ---------- Host screen ---------- */
-function setState(p){ Object.assign(S, p); put("game/state", JSON.parse(JSON.stringify(S))); armed = false; render(); }
+function setState(p){
+  const was = {phase:S.phase, r:S.r, q:S.q, st:S.st};
+  Object.assign(S, p); put("game/state", JSON.parse(JSON.stringify(S))); render();
+  if (S.phase === "play" && (was.phase !== "play" || was.r !== S.r)) sfx.bells();
+  else if (S.phase === "mark" && (was.phase !== "mark" || was.q !== S.q)) sfx.chime();
+  else if (S.phase === "play" && type(S.r) === "sketch" && S.st === 1 && was.st === 0) sfx.chime();
+  else if (S.phase === "scores" && was.phase !== "scores") sfx.drum();
+  else if (S.phase === "done" && was.phase !== "done") sfx.fanfare();
+  else if (S.phase === "joker" && was.phase !== "joker") sfx.card();
+}
 const closeAt = secs => S.t ? Date.now() + secs * 1000 : 0;
-function newGame(){ // a fresh quiz: wipe the last one's answers, marks and drawings; phones notice the new id and clear their own copies
-  ["answers","marks","draw"].forEach(c => fetch(API + "?path=like." + c + "/*", {method:"DELETE", headers:HDR}).catch(() => {}));
-  answers = {}; marks = {}; draws = {}; S.game = Math.random().toString(36).slice(2,10); S.ord = []; S.seed = 0;
+function newGame(){ // a fresh quiz: wipe the last one's answers, marks, drawings and cards; phones notice the new id and clear their own copies
+  ["answers","marks","draw","jokers"].forEach(c => fetch(API + "?path=like." + c + "/*", {method:"DELETE", headers:HDR}).catch(() => {}));
+  answers = {}; marks = {}; draws = {}; jokers = {}; S.game = Math.random().toString(36).slice(2,10); S.ord = []; S.seed = 0;
 }
 function startRound(r){
   if (r == null) return setState({phase:"done"});
@@ -419,7 +501,20 @@ function startRound(r){
     if (ord.length < 2) return startRound(active().find(i => i > r)); // needs someone to guess
     return setState({phase:"play", r, q:0, st:0, ord, seed:Math.floor(Math.random() * SKETCH.length), end:closeAt(Math.max(S.t, DRAW_SECS)), lk:false}); }
   if (type(r) === "stake") return setState({phase:"play", r, q:0, st:0, end:0, lk:false});
-  setState({phase:"play", r, q:0, st:0, end:closeAt(S.t), lk:false});
+  setState({phase:"play", r, q:0, st:0, end:closeAt(qSecs(r)), lk:false});
+}
+const nextRound = () => active().find(i => i > S.r);
+const jokersDue = () => S.jk > 0 && nextRound() != null && phoneIds().length >= 2 && (pos(S.r) + 1) % S.jk === 0;
+function deal(){ // one random card per team; the team in last place never gets a dud
+  const ids = phoneIds(), rows = table(), nextR = nextRound(), first = rows[0].id, last = rows[rows.length - 1].id, now = Date.now();
+  if (ids.some(id => jokers[key(id, S.r)])) return; // already dealt for this round
+  ids.forEach((id, n) => {
+    const pool = [];
+    for (const c in DEAL){ if (c === "time" && (!S.t || type(nextR) === "stake")) continue; if (id === last && (c === "coal" || c === "minus1")) continue; for (let i = 0; i < DEAL[c]; i++) pool.push(c); }
+    const card = pool[Math.floor(Math.random() * pool.length)], doc = {team:id, r:S.r, card, played:!CARDS[card].target, at:now + n, for:nextR};
+    if (card === "robin"){ doc.from = first; doc.to = last; }
+    jokers[key(id, S.r)] = doc; put("jokers/" + key(id, S.r), doc);
+  });
 }
 function next(){
   const last = maxQ(S.r), T = type(S.r), act = active();
@@ -430,71 +525,86 @@ function next(){
       else if (S.q < last) setState({q:S.q + 1, st:0, end:closeAt(S.t), lk:false});
       else setState({phase:"scores"});
     } else if (T === "stake" && S.st === 0) setState({st:1, end:closeAt(S.t), lk:false});
-    else if (S.q < last) setState({q:S.q + 1, st:0, end:T === "stake" ? 0 : closeAt(S.t), lk:false});
+    else if (T === "clues" && S.st < 2) setState({st:S.st + 1, end:closeAt(qSecs(S.r)), lk:false});
+    else if (S.q < last) setState({q:S.q + 1, st:0, end:T === "stake" ? 0 : closeAt(qSecs(S.r)), lk:false});
     else setState({phase:"mark", q:0, lk:true});
   }
   else if (S.phase === "mark") S.q < last ? setState({q:S.q+1}) : setState({phase:"scores"});
-  else if (S.phase === "scores") startRound(act.find(i => i > S.r));
+  else if (S.phase === "scores"){ if (jokersDue()){ deal(); setState({phase:"joker", end:Date.now() + JOKER_SECS * 1000, lk:false}); } else startRound(nextRound()); }
+  else if (S.phase === "joker") startRound(nextRound());
 }
 function back(){
   const last = maxQ(S.r), T = type(S.r);
-  if (S.phase === "play" && S.q > 0) setState({q:S.q-1, st:T === "sketch" && S.q === 1 ? 0 : 1, end:0, lk:true});
+  if (S.phase === "play" && S.q > 0) setState({q:S.q-1, st:T === "clues" ? 2 : T === "sketch" && S.q === 1 ? 0 : 1, end:0, lk:true});
   else if (S.phase === "mark" && S.q > 0) setState({q:S.q-1});
-  else if (S.phase === "mark") setState({phase:"play", q:last, st:1, end:0, lk:true});
+  else if (S.phase === "mark") setState({phase:"play", q:last, st:T === "clues" ? 2 : 1, end:0, lk:true});
   else if (S.phase === "scores") T === "sketch" ? setState({phase:"play", q:last, st:1, end:0, lk:true}) : setState({phase:"mark", q:last});
+  else if (S.phase === "joker") setState({phase:"scores", end:0, lk:true});
   else if (S.phase === "done") setState({phase:"scores"});
 }
 function setMark(t, i, v){ const k = key(t,S.r), m = marks[k] ? JSON.parse(JSON.stringify(marks[k])) : {team:t, r:S.r, o:{}}; m.o = m.o || {}; m.o[i] = v; marks[k] = m; put("marks/" + k, m); render(); }
 function cycle(t){
   const T = type(S.r), cur = pts(t,S.r,S.q), st = stakeOf(t,S.r,S.q);
-  const steps = T === "closest" ? [0,2,3] : T === "rare" || T === "hive" ? [0,1,2,3] : T === "stake" ? [st,-st,0] : [0,1];
+  const steps = T === "closest" ? [0,2,3] : T === "rare" || T === "hive" || T === "clues" ? [0,1,2,3] : T === "stake" ? [st,-st,0] : [0,1];
   setMark(t, S.q, steps[(steps.indexOf(cur) + 1) % steps.length]);
-}
-function addPaperTeam(){
-  const inp = $("papername"), name = inp.value.trim(); if (!name) return;
-  const id = "p" + Math.random().toString(36).slice(2,10); teams[id] = {name, manual:true}; put("teams/" + id, teams[id]); inp.value = ""; render();
 }
 function removeTeam(id){ delete teams[id]; put("teams/" + id, null); render(); }
 function qBlock(R, Q, reveal){
+  if (Q.clues) return [h("div", {class:"bigq"}, "What am I?"), h("ol", {class:"clues"}, Q.clues.slice(0, reveal ? 3 : S.st + 1).map((c,i) => h("li", null, h("b", null, (3 - i) + (i === 2 ? " point" : " points")), h("span", null, c))))];
   const out = [h("div", {class:"bigq" + (R.emoji ? " emoji" : "")}, Q.q)];
   if (Q.opts) out.push(h("div", {class:"opts"}, Q.opts.map((o,i) => h("div", {class:"opt" + (reveal && LETTERS[i] === Q.ok ? " hit" : "")}, h("b", null, LETTERS[i]), h("span", null, o)))));
   return out;
 }
-function clockText(el){
-  if (!el) return; const up = timeUp(), s = secsLeft();
+function clockText(el, bonus){
+  if (!el) return; const b = bonus || 0, up = b ? Date.now() >= S.end + b : timeUp(), s = Math.max(0, Math.ceil((S.end + b - Date.now()) / 1000));
   el.textContent = up ? "Time's up" : s + "s"; el.classList.toggle("low", up || s <= 5);
 }
 const signed = p => (p > 0 ? "+" : "") + p;
+let stung = "";
 function renderHost(){
   const box = $("host-main"), act = document.activeElement;
   if (act && box.contains(act) && act.tagName === "INPUT" && act.type !== "checkbox" && act.value) return; // don't rebuild under a field being typed in
-  const kids = [], R = ROUNDS[S.r], T = R.type, Q = R.qs[S.q], ids = Object.keys(teams), phones = phoneIds(), on = active();
+  const kids = [], R = ROUNDS[S.r], T = R.type, Q = R.qs[S.q], ids = phoneIds(), on = active();
   const label = "Round " + (pos(S.r) + 1) + " of " + on.length + " · " + R.name;
   const clock = clockOn() ? h("div", {class:"clock", id:"clock"}) : null; clockText(clock);
-  const addTime = S.t && clockOn() ? h("button", {type:"button", onclick:() => setState({end:Math.max(Date.now(), S.lk ? 0 : S.end) + 15000, lk:false})}, "Add 15 seconds") : null;
+  const addTime = clockOn() ? h("button", {type:"button", onclick:() => setState({end:Math.max(Date.now(), S.lk ? 0 : S.end) + 15000, lk:false})}, "Add 15 seconds") : null;
   const ctl = (nextLabel, canBack) => h("div", {class:"ctl"}, h("div", {class:"grp"}, h("button", {type:"button", onclick:back, disabled:!canBack}, "Back"), addTime), h("button", {class:"primary", type:"button", onclick:next}, nextLabel));
+  const perks = () => { const d = ids.filter(id => doubled(id, S.r)).map(tname), x = S.t ? ids.filter(id => extraTime(id, S.r)).map(tname) : [], bits = [];
+    if (d.length) bits.push("Double points this round: " + d.join(", ") + "."); if (x.length) bits.push("10 extra seconds: " + x.join(", ") + ". Give them a moment after the clock stops.");
+    return bits.length ? h("p", {class:"note perk"}, bits.join(" ")) : null; };
   if (S.phase === "lobby"){
     const left = h("div", null);
     if (PAGE_URL){ const q = h("div", {id:"qr"}); try { const c = qrcode(0,"M"); c.addData(PAGE_URL + "#play"); c.make(); q.innerHTML = c.createSvgTag({cellSize:6, margin:2, scalable:true}); } catch(e){ q.textContent = ""; }
       left.append(h("p", {class:"festive"}, "Scan to join"), q, h("p", {class:"note"}, "Point your phone camera at the code. No app or sign-in needed.")); }
     const right = h("div", null,
       h("p", {class:"eyebrow"}, ids.length + (ids.length === 1 ? " team" : " teams") + " in the room"),
-      h("div", {class:"chips"}, ids.map(id => h("div", {class:"chip in"}, h("span", {class:"n"}, teams[id].name, h("button", {class:"x", type:"button", "aria-label":"Remove " + teams[id].name, onclick:() => removeTeam(id)}, "×")), h("span", {class:"a"}, teams[id].manual ? "on paper" : "on a phone")))),
-      h("form", {class:"row", onsubmit:e => { e.preventDefault(); addPaperTeam(); }}, h("input", {id:"papername", maxlength:"30", placeholder:"Add a team playing on paper", "aria-label":"Paper team name"}), h("button", {type:"submit"}, "Add")),
+      h("div", {class:"chips"}, ids.map(id => h("div", {class:"chip in"}, h("span", {class:"n"}, tname(id), h("button", {class:"x", type:"button", "aria-label":"Remove " + teams[id].name, onclick:() => removeTeam(id)}, "×")), h("span", {class:"a"}, "ready")))),
       h("p", {class:"eyebrow sub"}, "Time per question"),
       h("div", {class:"seg"}, TIMES.map(t => h("button", {type:"button", "aria-pressed":String(S.t === t), onclick:() => setState({t})}, t ? t + " seconds" : "No timer"))),
       h("p", {class:"note"}, S.t ? "Each question locks on the phones when its time runs out." : "Answers stay open until you lock the round."),
+      h("p", {class:"eyebrow sub"}, "Joker cards"),
+      h("div", {class:"seg"}, JOKER_EVERY.map(([n, text]) => h("button", {type:"button", "aria-pressed":String(S.jk === n), onclick:() => setState({jk:n})}, text))),
+      h("p", {class:"note"}, S.jk ? "Each team is dealt a random card on their phone: bonus points, steals, shields, skips and the odd lump of coal." : "No cards will be dealt."),
       h("details", {class:"pickr", open:roundsOpen, ontoggle:e => { roundsOpen = e.target.open; }},
-        h("summary", null, on.length + " rounds · about " + Math.round(on.length * 6 * ((S.t || 40) + 35) / 60 / 5) * 5 + " minutes · choose rounds"),
+        h("summary", null, on.length + " rounds · about " + Math.round((on.length * 6 * ((S.t || 40) + 35) + (S.jk ? Math.floor(on.length / S.jk) * 45 : 0)) / 60 / 5) * 5 + " minutes · choose rounds"),
         h("ul", {class:"rounds"}, ROUNDS.map((r,i) => h("li", null, h("label", null,
           h("input", {type:"checkbox", id:"on-" + i, checked:!S.off[i], onchange:e => { const off = Object.assign({}, S.off); if (e.target.checked) delete off[i]; else off[i] = true; setState({off}); }}),
           h("span", null, h("b", null, r.name), " ", h("span", {class:"muted"}, r.blurb))))))));
     kids.push(h("div", {class:"stage"}, h("div", {class:"lobby"}, left, right)),
       h("div", {class:"ctl"}, h("p", {class:"note", style:"margin:0"}, "Starting clears the answers and scores from the last quiz. Teams stay."), h("button", {class:"primary", type:"button", onclick:next, disabled:!on.length}, "Start the quiz")));
+  } else if (S.phase === "joker"){
+    const res = resolve(), cards = res.docs.filter(j => j.r === S.r), up = timeUp(), played = cards.filter(j => j.played).length, sig = S.game + ":" + S.r + ":" + played;
+    if (sig !== stung){ if (stung.split(":")[1] === String(S.r) && played) sfx.card(); stung = sig; }
+    kids.push(h("div", {class:"stage"}, h("div", {class:"head"}, h("p", {class:"eyebrow"}, "Joker cards · after round " + (pos(S.r) + 1)), clock),
+      h("div", {class:"bigq"}, "Check your phones"), h("p", {class:"note"}, "Every team has been dealt a card. Some take effect straight away. Others need you to pick a team before the clock runs out."),
+      h("div", {class:"chips"}, cards.map(j => { const C = CARDS[j.card], note = res.note[j.k];
+        return h("div", {class:"chip jcard" + (j.played ? (note ? " lose" : " in") : "")}, h("span", {class:"n"}, tname(j.team)),
+          j.played ? [h("span", {class:"cn"}, C.e + " " + C.n), h("span", {class:"a"}, describe(j, res))] : h("span", {class:"a"}, up ? "Ran out of time. The card is lost." : "choosing a team…")); }))));
+    kids.push(ctl(nextRound() != null ? "Next round: " + ROUNDS[nextRound()].name : "Final result", true));
   } else if (S.phase === "play" && T === "sketch"){
     const n = S.ord.length;
     if (S.q === 0){
-      kids.push(h("div", {class:"stage"}, h("div", {class:"head"}, h("p", {class:"eyebrow"}, label), clock), h("div", {class:"bigq"}, "Everybody draw"), h("p", {class:"note"}, R.blurb + " Your secret prompt is on your phone. No letters or numbers."),
+      kids.push(h("div", {class:"stage"}, h("div", {class:"head"}, h("p", {class:"eyebrow"}, label), clock), h("div", {class:"bigq"}, "Everybody draw"), h("p", {class:"note"}, R.blurb + " Your secret prompt is on your phone. No letters or numbers."), perks(),
         h("div", {class:"chips"}, S.ord.map(id => { const d = draws[key(id,S.r)], has = d && Array.isArray(d.s) && d.s.length; return h("div", {class:"chip" + (has ? " in" : "")}, h("span", {class:"n"}, tname(id)), h("span", {class:"a"}, has ? "drawing…" : "thinking…")); }))));
       kids.push(ctl("Pens down: start guessing", false));
     } else {
@@ -509,24 +619,25 @@ function renderHost(){
       kids.push(ctl(!shown ? "Reveal" : S.q < n ? "Next drawing" : "Show scores", true));
     }
   } else if (S.phase === "play"){
-    const staking = T === "stake" && S.st === 0;
+    const staking = T === "stake" && S.st === 0, lastQ = S.q >= R.qs.length - 1;
     kids.push(h("div", {class:"stage"}, h("div", {class:"head"}, h("p", {class:"eyebrow"}, label + " · Question " + (S.q+1) + " of " + R.qs.length), clock),
-      S.q === 0 && S.st === 0 ? h("p", {class:"note"}, R.blurb) : null,
+      S.q === 0 && S.st === 0 ? h("p", {class:"note"}, R.blurb) : null, S.q === 0 && S.st === 0 ? perks() : null,
       staking ? [h("div", {class:"bigq"}, "Topic: " + Q.topic), h("p", {class:"note"}, Q.clue + " Stake 1 to 5 points on your phone now.")] : qBlock(R, Q, false),
-      h("div", {class:"chips"}, phones.map(id => { const d = answers[key(id,S.r)], staked = d && d.s && d.s[S.q] != null, done = staking ? staked : ans(id,S.r,S.q) !== "";
-        return h("div", {class:"chip" + (done ? " in" : "")}, h("span", {class:"n"}, tname(id)), h("span", {class:"a"}, staking ? (staked ? "staked" : "deciding…") : (T === "stake" ? "staked " + stakeOf(id,S.r,S.q) + " · " : "") + (done ? "answered" : "thinking…"))); }))));
-    kids.push(ctl(staking ? "Stakes in: show the question" : S.q < R.qs.length - 1 ? (T === "stake" ? "Next topic" : "Next question") : "Lock answers and mark", S.q > 0));
+      h("div", {class:"chips"}, ids.map(id => { const d = answers[key(id,S.r)], staked = d && d.s && d.s[S.q] != null, locked = d && d.c && d.c[S.q] != null, skip = skipped(id,S.r,S.q);
+        const done = skip || (staking ? staked : T === "clues" ? locked : ans(id,S.r,S.q) !== "");
+        const text = skip ? "played a skip" : staking ? (staked ? "staked" : "deciding…") : T === "clues" ? (locked ? "locked in" : "thinking…") : (T === "stake" ? "staked " + stakeOf(id,S.r,S.q) + " · " : "") + (done ? "answered" : "thinking…");
+        return h("div", {class:"chip" + (done ? " in" : "")}, h("span", {class:"n"}, tname(id)), h("span", {class:"a"}, text)); }))));
+    kids.push(ctl(staking ? "Stakes in: show the question" : T === "clues" && S.st < 2 ? "Next clue" : !lastQ ? (T === "stake" ? "Next topic" : "Next question") : "Lock answers and mark", S.q > 0));
   } else if (S.phase === "mark"){
     kids.push(h("div", {class:"stage"}, h("p", {class:"eyebrow"}, label + " · Answer " + (S.q+1) + " of " + R.qs.length), qBlock(R, Q, true), h("div", {class:"answer"}, answerText(S.r,S.q)),
-      h("div", {class:"chips"}, phones.map(id => { const p = pts(id,S.r,S.q); return h("button", {class:"chip" + (p > 0 ? " win" : p < 0 ? " lose" : ""), type:"button", title:"Change this mark", onclick:() => cycle(id)}, h("span", {class:"p"}, T === "stake" ? signed(p) : p), h("span", {class:"n"}, tname(id)), h("span", {class:"a"}, ans(id,S.r,S.q) || "no answer")); })),
-      phones.length ? h("p", {class:"note", style:"margin-top:14px"}, "Marked automatically. Tap a team to overrule.") : null));
+      h("div", {class:"chips"}, ids.map(id => { const p = pts(id,S.r,S.q); return h("button", {class:"chip" + (p > 0 ? " win" : p < 0 ? " lose" : ""), type:"button", title:"Change this mark", onclick:() => cycle(id)}, h("span", {class:"p"}, T === "stake" ? signed(p) : p), h("span", {class:"n"}, tname(id)), h("span", {class:"a"}, skipped(id,S.r,S.q) ? "played a skip" : ans(id,S.r,S.q) || "no answer")); })),
+      ids.length ? h("p", {class:"note", style:"margin-top:14px"}, "Marked automatically. Tap a team to overrule.") : null));
     kids.push(ctl(S.q < R.qs.length - 1 ? "Next answer" : "Show scores", true));
   } else {
-    const done = S.phase === "done", top = table()[0], nxt = on.find(i => i > S.r);
+    const done = S.phase === "done", top = table()[0], nxt = nextRound();
     kids.push(h("div", {class:"stage"}, h("p", {class:"eyebrow"}, done ? "Final result" : "After round " + (pos(S.r)+1) + " of " + on.length),
-      done && top ? h("div", {class:"bigq", style:"font-family:var(--festive);color:var(--brass)"}, top.name + " win with " + top.tot + (top.tot === 1 ? " point" : " points")) : null, h("div", {class:"scroll"}, boardEl(!done)),
-      !done && ids.some(id => teams[id].manual) ? h("p", {class:"note", style:"margin-top:14px"}, "Type in this round's score for teams playing on paper.") : null));
-    kids.push(h("div", {class:"ctl"}, h("button", {type:"button", onclick:back}, "Back"), done ? h("button", {type:"button", onclick:() => setState({phase:"lobby", r:0, q:0, st:0, end:0, lk:false})}, "Back to the lobby") : h("button", {class:"primary", type:"button", onclick:next}, nxt != null ? "Next round: " + ROUNDS[nxt].name : "Final result")));
+      done && top ? h("div", {class:"bigq", style:"font-family:var(--festive);color:var(--brass)"}, top.name + " win with " + top.tot + (top.tot === 1 ? " point" : " points")) : null, h("div", {class:"scroll"}, boardEl())));
+    kids.push(h("div", {class:"ctl"}, h("button", {type:"button", onclick:back}, "Back"), done ? h("button", {type:"button", onclick:() => setState({phase:"lobby", r:0, q:0, st:0, end:0, lk:false})}, "Back to the lobby") : h("button", {class:"primary", type:"button", onclick:next}, jokersDue() ? "Deal the joker cards" : nxt != null ? "Next round: " + ROUNDS[nxt].name : "Final result")));
   }
   box.replaceChildren(...kids);
 }
@@ -536,12 +647,14 @@ addEventListener("focusout", () => setTimeout(() => { if (view === "host") rende
 /* ---------- Phone view: the answer sheet ---------- */
 let sheetR = -1, saveTimer = null, wasUp = false;
 const joined = () => !!(myId && (teams[myId] || myName));
-function saveMine(r){ ls.set("xq-ans", JSON.stringify(myAns)); ls.set("xq-stk", JSON.stringify(myStk)); if (!myId) return;
-  const k = key(myId,r); answers[k] = {team:myId, r, a:Object.assign({}, myAns[r] || {}), s:Object.assign({}, myStk[r] || {})}; put("answers/" + k, answers[k]); }
-function setAns(r,i,v){ (myAns[r] = myAns[r] || {})[i] = v; ls.set("xq-ans", JSON.stringify(myAns)); clearTimeout(saveTimer); saveTimer = setTimeout(() => saveMine(r), 400); }
+const keep = () => { ls.set("xq-ans", JSON.stringify(myAns)); ls.set("xq-stk", JSON.stringify(myStk)); ls.set("xq-c", JSON.stringify(myLock)); ls.set("xq-k", JSON.stringify(mySkip)); };
+function saveMine(r){ keep(); if (!myId) return;
+  const k = key(myId,r); answers[k] = {team:myId, r, a:Object.assign({}, myAns[r] || {}), s:Object.assign({}, myStk[r] || {}), c:Object.assign({}, myLock[r] || {}), k:Object.assign({}, mySkip[r] || {})}; put("answers/" + k, answers[k]); }
+function setAns(r,i,v){ (myAns[r] = myAns[r] || {})[i] = v; keep(); clearTimeout(saveTimer); saveTimer = setTimeout(() => saveMine(r), 400); }
 function buildSheet(r){
   sheetR = r; const R = ROUNDS[r], saved = answers[key(myId,r)] || {};
   const mine = myAns[r] = Object.assign({}, saved.a || {}, myAns[r] || {}), stk = myStk[r] = Object.assign({}, saved.s || {}, myStk[r] || {});
+  const lock = myLock[r] = Object.assign({}, saved.c || {}, myLock[r] || {}), skip = mySkip[r] = Object.assign({}, saved.k || {}, mySkip[r] || {});
   $("items").replaceChildren(...R.qs.map((Q,i) => {
     const it = h("div", {class:"item", id:"item-" + i});
     if (R.type === "choice"){
@@ -552,36 +665,56 @@ function buildSheet(r){
       if (R.type === "stake") it.append(h("div", {class:"ql"}, h("span", {class:"num"}, i+1), h("b", null, Q.topic + ". "), h("span", {class:"muted"}, Q.clue)),
         h("div", {class:"stakes"}, h("span", {class:"muted"}, "Stake"), [1,2,3,4,5].map(n => h("button", {class:"stk", type:"button", id:"s-" + i + "-" + n, "aria-pressed":String(+stk[i] === n),
           onclick:() => { stk[i] = n; saveMine(r); [1,2,3,4,5].forEach(m => $("s-" + i + "-" + m).setAttribute("aria-pressed", String(m === n))); }}, n))));
-      it.append(h("label", {for:"a-" + i, id:"qt-" + i}, R.type === "stake" ? null : h("span", {class:"num"}, i+1), h("span", {class:R.emoji ? "big" : ""}, Q.q)),
-        h("input", {id:"a-" + i, class:"ansf", autocomplete:"off", autocapitalize:"off", inputmode:R.type === "closest" ? "decimal" : null, placeholder:R.type === "closest" ? "Your guess (a number)" : "Your answer", value:mine[i] == null ? "" : String(mine[i]),
+      if (R.type === "clues") it.append(h("div", {class:"ql"}, h("span", {class:"num"}, i+1), "What am I?"), h("ol", {class:"clues", id:"cl-" + i}));
+      it.append(h("label", {for:"a-" + i, id:"qt-" + i, hidden:R.type === "clues"}, R.type === "stake" ? null : h("span", {class:"num"}, i+1), h("span", {class:R.emoji ? "big" : ""}, Q.q || "Your answer")),
+        h("input", {id:"a-" + i, class:"ansf", autocomplete:"off", autocapitalize:"off", inputmode:R.type === "closest" ? "decimal" : null, placeholder:R.type === "closest" ? "Your guess (a number)" : "Your answer", "aria-label":R.type === "clues" ? "Your answer" : null, value:mine[i] == null ? "" : String(mine[i]),
           oninput:e => setAns(r,i,e.target.value), onblur:() => { clearTimeout(saveTimer); saveMine(r); }}));
+      if (R.type === "clues") it.append(h("button", {class:"primary lockb", type:"button", id:"l-" + i, onclick:() => { if (!String(myAns[r][i] || "").trim()){ $("a-" + i).focus(); return; }
+        lock[i] = S.st; clearTimeout(saveTimer); saveMine(r); renderPlay(); }}, "Lock in"));
     }
+    it.append(h("button", {class:"skipb", type:"button", id:"k-" + i, hidden:true, onclick:() => { skip[i] = true; clearTimeout(saveTimer); saveMine(r); renderPlay(); }}, "⏭️ Use your skip on this question"));
     it.append(h("div", {class:"res", id:"res-" + i, hidden:true}));
     return it;
   }));
 }
 function renderSheet(){
   const r = S.r, R = ROUNDS[r], T = R.type; if (sheetR !== r) buildSheet(r);
-  const open = S.phase === "play", upto = S.q, timed = open && clockOn(), up = timed && timeUp();
+  const open = S.phase === "play", upto = S.q, timed = open && clockOn(), up = timed && myTimeUp(), bonus = myBonus(), canSkip = open && skipsLeft(myId) > 0;
   $("sheet-eyebrow").textContent = "Round " + (pos(r)+1) + " of " + active().length; $("sheet-h").textContent = R.name;
-  $("sheet-p").textContent = open ? R.blurb : "Answers are locked. Marks appear as the host goes through them.";
-  $("pclock").hidden = !timed; if (timed) clockText($("pclock"));
+  $("sheet-p").textContent = open ? R.blurb + (doubled(myId, r) ? " Your score this round is doubled." : "") + (bonus && S.t ? " You have 10 extra seconds on each question." : "") : "Answers are locked. Marks appear as the host goes through them.";
+  $("pclock").hidden = !timed; if (timed) clockText($("pclock"), bonus);
   R.qs.forEach((Q,i) => {
-    const it = $("item-" + i), staking = T === "stake" && open && i === upto && S.st === 0;
-    const shut = !open || staking || (S.t > 0 && (i < upto || up));
+    const it = $("item-" + i), staking = T === "stake" && open && i === upto && S.st === 0, skip = !!(mySkip[r] && mySkip[r][i]), locked = T === "clues" && myLock[r] && myLock[r][i] != null;
+    const timedOut = T === "clues" ? (i < upto || (S.t > 0 && up && S.st === 2)) : (S.t > 0 && (i < upto || up));
+    const shut = !open || staking || skip || locked || timedOut;
     it.hidden = open && i > upto; it.classList.toggle("shut", shut && open && !staking);
     it.querySelectorAll(".ansf,.pick").forEach(el => el.disabled = shut);
     if (T === "stake"){ it.querySelectorAll(".stk").forEach(el => el.disabled = !staking); $("qt-" + i).hidden = staking; $("a-" + i).hidden = staking; }
-    const res = $("res-" + i), show = !open && i <= upto; res.hidden = !show;
-    if (show){ const p = pts(myId,r,i); res.className = "res" + (p > 0 ? "" : " no"); res.textContent = answerText(r,i) + " · " + (T === "stake" ? signed(p) : p) + (Math.abs(p) === 1 ? " point" : " points"); }
+    if (T === "clues"){ $("cl-" + i).replaceChildren(...Q.clues.slice(0, !open || i < upto ? 3 : S.st + 1).map((c,n) => h("li", null, h("b", null, (3 - n) + (n === 2 ? " point" : " points")), h("span", null, c)))); $("l-" + i).hidden = shut; }
+    $("k-" + i).hidden = !(canSkip && i === upto && !shut);
+    const res = $("res-" + i), marked = !open && i <= upto, show = marked || (open && (skip || locked)); res.hidden = !show;
+    if (marked){ const p = pts(myId,r,i); res.className = "res" + (p > 0 ? "" : " no"); res.textContent = answerText(r,i) + " · " + (T === "stake" ? signed(p) : p) + (Math.abs(p) === 1 ? " point" : " points"); }
+    else if (show){ res.className = "res"; res.textContent = skip ? "Skip played. This one is marked right." : "Locked in after clue " + (+myLock[r][i] + 1) + "."; }
   });
   const left = open ? R.qs.length - 1 - upto : 0; $("more").textContent = left > 0 ? left + (left === 1 ? " more question" : " more questions") + " to come." : "";
+}
+
+/* ---------- Phone view: joker cards ---------- */
+function renderJoker(){
+  const k = key(myId, S.r), j = jokers[k], C = j && CARDS[j.card], up = timeUp(), choosing = !!(C && C.target && !j.played && !up);
+  $("j-e").textContent = C ? C.e : "🃏"; $("j-n").textContent = C ? C.n : "Watch the big screen"; $("j-d").textContent = C ? C.d : "The joker cards are being dealt.";
+  $("jclock").hidden = !choosing; if (choosing) clockText($("jclock"));
+  const others = choosing ? phoneIds().filter(id => id !== myId) : [], box = $("j-targets"), sig = others.join(",");
+  if (box.dataset.sig !== sig){ box.dataset.sig = sig; box.replaceChildren(...others.map(id => h("button", {type:"button", onclick:() => { const d = Object.assign({}, jokers[k], {played:true, target:id, at:Date.now()}); jokers[k] = d; put("jokers/" + k, d); renderPlay(); }},
+    (j.card === "swap" ? "Swap with " : "Steal from ") + tname(id)))); }
+  const text = !C ? "" : j.played ? describe(j, resolve()) : C.target && up ? "Out of time. The card is lost." : "";
+  $("j-res").hidden = !text || !(C.target || resolve().note[k]); $("j-res").textContent = text;
 }
 
 /* ---------- Phone view: the sketch round ---------- */
 let strokes = [], live = null, padKey = "", drawTimer = null;
 const pad = $("pad"), ctx = pad.getContext("2d");
-const canDraw = () => S.phase === "play" && type(S.r) === "sketch" && S.q === 0 && !timeUp() && S.ord.includes(myId);
+const canDraw = () => S.phase === "play" && type(S.r) === "sketch" && S.q === 0 && !myTimeUp() && S.ord.includes(myId);
 const nPoints = () => strokes.reduce((n,s) => n + s.length, 0) / 2;
 function paint(){
   ctx.fillStyle = "#f3efe3"; ctx.fillRect(0,0,600,600); ctx.strokeStyle = "#0e231d"; ctx.lineWidth = 6; ctx.lineCap = ctx.lineJoin = "round";
@@ -603,7 +736,7 @@ async function loadMyDrawing(r){ // after a reload mid-round, pick the drawing b
 function renderSketch(){
   const r = S.r, n = S.ord.length, me = S.ord.indexOf(myId), pk = r + ":" + S.seed + ":" + S.ord.join(",");
   if (padKey !== pk){ padKey = pk; strokes = []; live = null; paint(); $("a-guess").value = (myAns[r] && myAns[r][0]) || ""; if (me >= 0) loadMyDrawing(r); }
-  const timed = clockOn(), up = timeUp(); $("sclock").hidden = !timed; if (timed) clockText($("sclock"));
+  const timed = clockOn(), up = myTimeUp(); $("sclock").hidden = !timed; if (timed) clockText($("sclock"), myBonus());
   $("sk-eyebrow").textContent = "Round " + (pos(r)+1) + " of " + active().length + " · " + ROUNDS[r].name;
   let head = "", text = "", prompt = "", showPad = false, showGuess = false, res = "";
   if (me < 0){ head = "Watch the big screen"; text = "This round started before you joined, so you sit this one out."; }
@@ -620,37 +753,70 @@ function renderSketch(){
   $("sk-res").hidden = !res; $("sk-res").textContent = res;
 }
 
+function renderMascots(){
+  const box = $("mascots"), taken = {}; for (const id in teams) if (id !== myId && teams[id].m) taken[teams[id].m] = 1;
+  if (!box.children.length) box.replaceChildren(...MASCOTS.map(m => h("button", {type:"button", "aria-label":"Mascot " + m, onclick:() => { myMascot = m; renderMascots(); }}, m)));
+  if (taken[myMascot]) myMascot = "";
+  [...box.children].forEach((b,i) => { b.disabled = !!taken[MASCOTS[i]]; b.setAttribute("aria-pressed", String(MASCOTS[i] === myMascot)); });
+}
 function renderPlay(){
   const noSave = cantSave || (!online && fails > 3);
   $("cant").hidden = !noSave;
   if (noSave) $("cant").textContent = "This phone can't reach the quiz right now. Check your wifi or signal. Your answers are kept on this phone and will send when it reconnects.";
   const j = joined(), ready = j && gotState, phase = S.phase, T = type(S.r);
-  const showSketch = ready && phase === "play" && T === "sketch", showSheet = ready && !showSketch && (phase === "play" || phase === "mark"), showBoard = ready && (phase === "scores" || phase === "done");
-  $("join").hidden = j; $("wait").hidden = !(j && (!gotState || phase === "lobby")); $("sheet").hidden = !showSheet; $("sketch").hidden = !showSketch; $("board").hidden = !showBoard;
+  const showSketch = ready && phase === "play" && T === "sketch", showSheet = ready && !showSketch && (phase === "play" || phase === "mark"), showBoard = ready && (phase === "scores" || phase === "done"), showJoker = ready && phase === "joker";
+  $("join").hidden = j; $("wait").hidden = !(j && (!gotState || phase === "lobby")); $("sheet").hidden = !showSheet; $("sketch").hidden = !showSketch; $("joker").hidden = !showJoker; $("board").hidden = !showBoard;
+  if (!j) renderMascots();
   if (j && !gotState){ $("wait-h").textContent = "Connecting…"; $("wait-p").textContent = ""; }
-  else if (j && phase === "lobby"){ $("wait-h").textContent = "You're in, " + ((teams[myId] || {}).name || myName) + "."; $("wait-p").textContent = "Watch the big screen. The first round will appear here when the host starts."; }
-  wasUp = timeUp();
+  else if (j && phase === "lobby"){ $("wait-h").textContent = "You're in, " + tname(myId) + "."; $("wait-p").textContent = "Watch the big screen. The first round will appear here when the host starts."; }
+  wasUp = myTimeUp();
   if (showSheet) renderSheet();
   if (showSketch) renderSketch();
-  if (showBoard){ $("board-h").textContent = phase === "done" ? "Final result" : "Scores after round " + (pos(S.r)+1); $("board-t").replaceChildren(boardEl(false)); }
+  if (showJoker) renderJoker();
+  if (showBoard){ $("board-h").textContent = phase === "done" ? "Final result" : "Scores after round " + (pos(S.r)+1); $("board-t").replaceChildren(boardEl()); }
 }
 $("joinform").addEventListener("submit", e => {
   e.preventDefault(); const name = $("teamname").value.trim(); if (!name) { $("teamname").focus(); return; }
   if (!myId) myId = "t" + Math.random().toString(36).slice(2,12);
-  myName = name; ls.set("xq-id", myId); ls.set("xq-name", name); teams[myId] = {name}; put("teams/" + myId, {name}); render();
+  if (!myMascot){ const used = Object.keys(teams).map(id => teams[id].m), free = MASCOTS.filter(m => !used.includes(m)); myMascot = free.length ? free[Math.floor(Math.random() * free.length)] : MASCOTS[0]; }
+  myName = name; ls.set("xq-id", myId); ls.set("xq-name", name); ls.set("xq-m", myMascot); teams[myId] = {name, m:myMascot}; put("teams/" + myId, teams[myId]); render();
 });
 
+/* ---------- Sound: made by the page itself, on the host screen only ---------- */
+const sfx = (() => {
+  let ac = null, muted = ls.get("xq-mute") === "1";
+  function ctx2(){ if (muted || view !== "host") return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); return ac; } catch(e){ return null; } }
+  function tone(f, at, dur, wave, vol){ const a = ctx2(); if (!a || !f) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at;
+    o.type = wave; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .05); }
+  const run = (notes, at, step, dur, wave, vol) => notes.forEach((f,i) => tone(f, at + i * step, dur, wave, vol));
+  return {
+    tick(){ tone(880, 0, .07, "square", .06); },
+    buzz(){ tone(150, 0, .55, "sawtooth", .16); tone(113, .04, .55, "sawtooth", .14); },
+    chime(){ run([1047,1319,1568], 0, .09, .5, "sine", .18); },
+    bells(){ run([1568,1568,1568,0,1568,1568,1568,0,1568,1976,1319,1480,1568], 0, .13, .2, "triangle", .12); },
+    card(){ run([784,988,1175,1568], 0, .07, .28, "square", .07); },
+    drum(){ for (let i = 0; i < 24; i++) tone(i % 2 ? 118 : 110, i * .055, .06, "triangle", .22); run([523,659,784,1047], 1.4, .11, .5, "triangle", .2); },
+    fanfare(){ for (let i = 0; i < 30; i++) tone(i % 2 ? 118 : 110, i * .055, .06, "triangle", .22); run([523,523,523,659,784,0,659,784,1047], 1.7, .16, .45, "square", .1); run([262,330,392,523], 3.2, 0, 1.6, "triangle", .14); },
+    get muted(){ return muted; }, toggle(){ muted = !muted; ls.set("xq-mute", muted ? "1" : "0"); if (!muted) this.chime(); }
+  };
+})();
+$("mute").addEventListener("click", () => { sfx.toggle(); render(); });
+
 /* ---------- The clock ---------- */
+let lastTick = -1;
 setInterval(() => {
-  if (S.phase !== "play") return;
-  if (view === "host"){ if (!clockOn()) return; clockText($("clock")); if (!S.lk && Date.now() >= S.end) setState({lk:true}); }
-  else if (gotState){ if (timeUp() !== wasUp){ if (wasUp === false && type(S.r) === "sketch" && S.q === 0 && S.ord.includes(myId)){ live = null; saveDrawing(true); } renderPlay(); }
-    else if (clockOn()) clockText(type(S.r) === "sketch" ? $("sclock") : $("pclock")); }
+  if (S.phase !== "play" && S.phase !== "joker") return;
+  if (view === "host"){ if (!clockOn()) return; clockText($("clock"));
+    if (!S.lk && Date.now() >= S.end){ setState({lk:true}); sfx.buzz(); }
+    else if (!S.lk){ const s = secsLeft(); if (s <= 5 && s !== lastTick){ lastTick = s; sfx.tick(); } } }
+  else if (gotState){ if (myTimeUp() !== wasUp){ if (wasUp === false && S.phase === "play" && type(S.r) === "sketch" && S.q === 0 && S.ord.includes(myId)){ live = null; saveDrawing(true); } renderPlay(); }
+    else if (clockOn()) clockText(S.phase === "joker" ? $("jclock") : type(S.r) === "sketch" ? $("sclock") : $("pclock"), myBonus()); }
 }, 250);
 
 /* ---------- Decorations: fairy lights, snow that settles on the host screen, and something different falling in each round ---------- */
 const FX = {"Spot the lie":["?","?","!"], "Scrambled":["X","M","A","S","Q","Z"], "Plots told badly":["🎬","🍿"], "Hive mind":["🐝"], "Sketch it":["✏️","🖍️"], "The rarer the better":["💎","⭐"],
-  "What comes next?":["🔔"], "Real or invented?":["📍","🗺️"], "Finish the cracker joke":["🎉","🥳"], "Closest wins":["🎯"], "Stake your points":["🪙"], "Say what you see":["👀"]};
+  "What comes next?":["🔔"], "Real or invented?":["📍","🗺️"], "Finish the cracker joke":["🎉","🥳"], "Closest wins":["🎯"], "Stake your points":["🪙"], "Three clues":["🔍"]};
 const fx = (() => {
   const cv = $("fx"), c = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const COLS = ["#e0564c","#e6b655","#7fd6a0","#6fb7ff","#f3efe3"], BIN = 8;
@@ -667,7 +833,7 @@ const fx = (() => {
   function theme(){ // called on every render: only does anything when the round or stage of the evening changes
     const inRound = S.phase === "play" || S.phase === "mark", k = (inRound ? "r" + S.r : S.phase) + view;
     if (k === themeKey) return; themeKey = k;
-    glyphs = inRound ? (FX[ROUNDS[S.r].name] || []) : []; confetti = S.phase === "done" ? 90 : S.phase === "scores" ? 30 : 0;
+    glyphs = inRound ? (FX[ROUNDS[S.r].name] || []) : S.phase === "joker" ? ["🃏"] : []; confetti = S.phase === "done" ? 90 : S.phase === "scores" ? 30 : 0;
     const n = view === "host" ? (confetti || (glyphs.length ? Math.max(4, Math.round(W / 130)) : 0)) : (confetti ? 14 : glyphs.length ? 3 : 0);
     bits = Array.from({length:n}, () => bit(true)); if (inRound) pile.fill(0); // fresh snow for each round
   }
@@ -704,6 +870,7 @@ function render(){
   $("switch").textContent = view === "host" ? "Phone view" : "Host screen";
   $("switch").hidden = view === "play" && location.hash === "#play";
   $("status").textContent = online ? (cantSave ? "Can't save: retrying" : "Live") : (fails > 3 ? "Not connected" : "Connecting…");
+  $("mute").hidden = view !== "host"; $("mute").textContent = sfx.muted ? "Sound off" : "Sound on";
   $("endquiz").hidden = view !== "host" || S.phase === "lobby" || S.phase === "done";
   $("gohome").hidden = view !== "host" || S.phase === "lobby";
   if (view === "host") renderHost(); else renderPlay();
@@ -724,9 +891,9 @@ let lastSig = "", drawSig = "";
 function apply(rows, started){
   // A document this device is still writing, or wrote after this read began, keeps its local value.
   const mine = p => busy[p] || (p in pending) || (wrote[p] || 0) >= started;
-  const fresh = {game:{}, teams:{}, answers:{}, marks:{}};
+  const fresh = {game:{}, teams:{}, answers:{}, marks:{}, jokers:{}};
   rows.forEach(row => { const parts = String(row.path).split("/"); if (fresh[parts[0]] && row.data && typeof row.data === "object") fresh[parts[0]][parts[1]] = row.data; });
-  [["teams",teams],["answers",answers],["marks",marks]].forEach(([name, store]) => {
+  [["teams",teams],["answers",answers],["marks",marks],["jokers",jokers]].forEach(([name, store]) => {
     const out = {};
     for (const id in fresh[name]) if (!mine(name + "/" + id)) out[id] = fresh[name][id];
     for (const id in store) if (mine(name + "/" + id)) out[id] = store[id];
@@ -735,11 +902,11 @@ function apply(rows, started){
   const d = fresh.game.state;
   if (d && !mine("game/state")){ const r = Math.max(0, Math.min(+d.r || 0, ROUNDS.length - 1)), ord = Array.isArray(d.ord) ? d.ord.map(String) : [];
     const top = ROUNDS[r].type === "sketch" ? ord.length : ROUNDS[r].qs.length - 1;
-    S = {phase:d.phase || "lobby", r, q:Math.max(0, Math.min(+d.q || 0, top)), st:+d.st ? 1 : 0, t:d.t == null ? 30 : +d.t || 0, end:+d.end || 0, lk:!!d.lk, off:Object.assign({}, d.off || {}), ord, seed:Math.abs(Math.floor(+d.seed || 0)), game:String(d.game || "")}; }
-  if (S.game && S.game !== ls.get("xq-game")){ ls.set("xq-game", S.game); myAns = {}; myStk = {}; ls.set("xq-ans", "{}"); ls.set("xq-stk", "{}"); sheetR = -1; padKey = ""; }
+    S = {phase:d.phase || "lobby", r, q:Math.max(0, Math.min(+d.q || 0, top)), st:Math.max(0, Math.min(2, Math.floor(+d.st || 0))), t:d.t == null ? 30 : +d.t || 0, end:+d.end || 0, lk:!!d.lk, off:Object.assign({}, d.off || {}), ord, seed:Math.abs(Math.floor(+d.seed || 0)), game:String(d.game || ""), jk:d.jk == null ? 1 : Math.max(0, Math.min(3, Math.floor(+d.jk || 0)))}; }
+  if (S.game && S.game !== ls.get("xq-game")){ ls.set("xq-game", S.game); myAns = {}; myStk = {}; myLock = {}; mySkip = {}; keep(); sheetR = -1; padKey = ""; }
   const first = !gotState; gotState = true;
-  if (first && myId && myName && !teams[myId]){ teams[myId] = {name:myName}; put("teams/" + myId, {name:myName}); } // rejoin after a reset
-  const sig = JSON.stringify([S, teams, answers, marks, online, cantSave]);
+  if (first && myId && myName && !teams[myId]){ teams[myId] = {name:myName, m:myMascot}; put("teams/" + myId, teams[myId]); } // rejoin after a reset
+  const sig = JSON.stringify([S, teams, answers, marks, jokers, online, cantSave]);
   if (sig !== lastSig){ lastSig = sig; render(); }
 }
 async function poll(){
