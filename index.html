@@ -59,6 +59,7 @@ tr.rise{animation:rise .6s ease-out backwards}@keyframes rise{from{opacity:0;tra
 .reacts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:24px}.reacts button{font-size:1.6rem;padding:.2em .5em}
 .item.sent{border-color:var(--good);box-shadow:0 0 0 1px var(--good)}.sentline{font-size:.92rem;margin-top:8px;color:var(--good)}.sentline.wait{color:var(--muted)}.sendb{width:100%;margin-top:8px}
 .chip.team{border-left-width:6px}
+.chip .fast{display:block;color:var(--brass);font-weight:700;font-size:.9em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .top{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -697,6 +698,11 @@ function clockText(el, bonus){
   el.textContent = up ? "Time's up" : s + "s"; el.classList.toggle("low", up || s <= 5);
 }
 const signed = p => (p > 0 ? "+" : "") + p;
+function fastest(r, i){ // the quickest right answer to a question, timed on each phone from the moment the question appeared
+  let best = null; if (type(r) === "sketch") return null;
+  for (const id of phoneIds()){ const d = answers[key(id,r)], ms = d && d.t ? +d.t[i] : NaN; if (!(ms >= 0) || skipped(id,r,i) || pts(id,r,i) <= 0) continue; if (!best || ms < best.ms) best = {id, ms}; }
+  return phoneIds().length > 1 ? best : null;
+}
 function podium(){
   const top = table().slice(0,3); if (top.length < 2) return null;
   const spot = (row, place) => row ? h("div", {class:"pod p" + place}, h("div", {class:"pm"}, (teams[row.id] && teams[row.id].m) || "⭐"), h("div", {class:"pn"}, teams[row.id] ? teams[row.id].name : row.name),
@@ -710,6 +716,8 @@ function stats(){ // a line or two about the round just played
   if (R.type !== "hive" && R.type !== "stake"){ const none = [], all = [];
     R.qs.forEach((_,i) => { const n = ids.filter(id => pts(id,r,i) > 0).length; if (!n) none.push(i+1); else if (n === ids.length) all.push(i+1); });
     if (none.length) out.push("Nobody scored on question " + none.join(", ") + "."); else if (all.length) out.push("Everybody scored on question " + all.join(", ") + "."); }
+  const quick = {}; R.qs.forEach((_,i) => { const f = fastest(r,i); if (f) quick[f.id] = (quick[f.id] || 0) + 1; });
+  const qid = Object.keys(quick).sort((a,b) => quick[b] - quick[a])[0]; if (qid) out.push("⚡ Quickest on the draw: " + tname(qid) + ", first to the right answer " + (quick[qid] === 1 ? "once." : quick[qid] + " times."));
   return out.length ? h("div", {class:"stats"}, out.map(t => h("div", {class:"stat"}, t))) : null;
 }
 function gallery(done){ // every drawing from the sketch round, side by side
@@ -827,7 +835,7 @@ function renderHost(){
     kids.push(ctl(staking ? "Stakes in: show the question" : T === "clues" && S.st < 2 ? "Next clue" : !lastQ ? (T === "stake" ? "Next topic" : "Next question") : "Lock answers and mark", S.q > 0));
   } else if (S.phase === "mark"){
     kids.push(h("div", {class:"stage"}, h("p", {class:"eyebrow"}, label + " · Answer " + (S.q+1) + " of " + R.qs.length), qBlock(R, Q, true), h("div", {class:"answer"}, answerText(S.r,S.q)),
-      h("div", {class:"chips"}, ids.map((id,n) => { const p = pts(id,S.r,S.q); return h("button", {class:"chip pop" + (p > 0 ? " win" : p < 0 ? " lose" : ""), style:"animation-delay:" + (n * .3).toFixed(1) + "s", type:"button", title:"Change this mark", onclick:() => cycle(id)}, h("span", {class:"p"}, T === "stake" ? signed(p) : p), h("span", {class:"n"}, tname(id)), h("span", {class:"a"}, skipped(id,S.r,S.q) ? "played a skip" : ans(id,S.r,S.q) || "no answer")); })),
+      h("div", {class:"chips"}, ids.map((id,n) => { const p = pts(id,S.r,S.q), fq = fastest(S.r,S.q); return h("button", {class:"chip pop" + (p > 0 ? " win" : p < 0 ? " lose" : ""), style:"animation-delay:" + (n * .3).toFixed(1) + "s", type:"button", title:"Change this mark", onclick:() => cycle(id)}, h("span", {class:"p"}, T === "stake" ? signed(p) : p), h("span", {class:"n"}, tname(id)), fq && fq.id === id ? h("span", {class:"fast"}, "⚡ Fastest right answer · " + (fq.ms / 1000).toFixed(1) + "s") : null, h("span", {class:"a"}, skipped(id,S.r,S.q) ? "played a skip" : ans(id,S.r,S.q) || "no answer")); })),
       ids.length ? h("p", {class:"note", style:"margin-top:14px"}, "Marked automatically. Tap a team to overrule.") : null));
     kids.push(ctl(S.q < R.qs.length - 1 ? "Next answer" : "Show scores", true));
   } else {
@@ -843,15 +851,16 @@ addEventListener("keydown", e => { if (view !== "host" || /INPUT|BUTTON/.test(e.
 addEventListener("focusout", () => setTimeout(() => { if (view === "host") renderHost(); }, 0));
 
 /* ---------- Phone view: the answer sheet ---------- */
-let sheetR = -1, saveTimer = null, wasUp = false, flashed = "", lastReact = 0;
+let sheetR = -1, saveTimer = null, wasUp = false, flashed = "", lastReact = 0, myT = {};
+const shownAt = {};
 function feedback(good){ // a flash and a buzz when one of your answers is marked
   const f = $("flash"); f.className = ""; void f.offsetWidth; f.className = good ? "good" : "bad"; try { if (navigator.vibrate) navigator.vibrate(good ? [70,50,70] : 250); } catch(e){}
 }
 const joined = () => !!(myId && (teams[myId] || myName));
 const keep = () => { ls.set("xq-ans", JSON.stringify(myAns)); ls.set("xq-stk", JSON.stringify(myStk)); ls.set("xq-c", JSON.stringify(myLock)); ls.set("xq-k", JSON.stringify(mySkip)); };
 function saveMine(r){ keep(); if (!myId) return;
-  const k = key(myId,r); answers[k] = {team:myId, r, a:Object.assign({}, myAns[r] || {}), s:Object.assign({}, myStk[r] || {}), c:Object.assign({}, myLock[r] || {}), k:Object.assign({}, mySkip[r] || {})}; put("answers/" + k, answers[k]); }
-function setAns(r,i,v){ (myAns[r] = myAns[r] || {})[i] = v; keep(); clearTimeout(saveTimer); saveTimer = setTimeout(() => saveMine(r), 400); }
+  const k = key(myId,r); answers[k] = {team:myId, r, a:Object.assign({}, myAns[r] || {}), s:Object.assign({}, myStk[r] || {}), c:Object.assign({}, myLock[r] || {}), k:Object.assign({}, mySkip[r] || {}), t:Object.assign({}, myT[r] || {})}; put("answers/" + k, answers[k]); }
+function setAns(r,i,v){ (myAns[r] = myAns[r] || {})[i] = v; (myT[r] = myT[r] || {})[i] = Date.now() - (shownAt[S.game + ":" + r + ":" + i] || Date.now()); keep(); clearTimeout(saveTimer); saveTimer = setTimeout(() => saveMine(r), 400); }
 function buildSheet(r){
   sheetR = r; const R = ROUNDS[r], saved = answers[key(myId,r)] || {}; sent["answers/" + key(myId,r)] = Object.assign({}, saved.a || {});
   const mine = myAns[r] = Object.assign({}, saved.a || {}, myAns[r] || {}), stk = myStk[r] = Object.assign({}, saved.s || {}, myStk[r] || {});
@@ -893,6 +902,7 @@ function renderSheet(){
     it.querySelectorAll(".ansf,.pick").forEach(el => el.disabled = shut);
     if (T === "stake"){ it.querySelectorAll(".stk").forEach(el => el.disabled = !staking); $("qt-" + i).hidden = staking; $("a-" + i).hidden = staking; }
     if (T === "clues"){ $("cl-" + i).replaceChildren(...Q.clues.slice(0, !open || i < upto ? 3 : S.st + 1).map((c,n) => h("li", null, h("b", null, (3 - n) + (n === 2 ? " point" : " points")), h("span", null, c)))); $("l-" + i).hidden = shut; }
+    if (open && i === upto && !staking && shownAt[S.game + ":" + r + ":" + i] == null) shownAt[S.game + ":" + r + ":" + i] = Date.now();
     $("k-" + i).hidden = !(canSkip && i === upto && !shut);
     // Make it obvious when an answer has reached the host. It stays editable until the question closes.
     const val = String((myAns[r] || {})[i] == null ? "" : myAns[r][i]), sv = sent["answers/" + key(myId,r)], isSent = val !== "" && !!sv && String(sv[i] == null ? "" : sv[i]) === val, live = open && !shut && T !== "clues";
@@ -901,7 +911,7 @@ function renderSheet(){
     line.textContent = shut ? (isSent ? "🔒 Locked. Your answer was sent." : "🔒 Locked.") : isSent ? "✓ Answer sent. You can change it until the time runs out." : "Not sent yet…";
     const sb = $("sb-" + i); sb.hidden = !(live && !!it.querySelector(".ansf")); sb.disabled = isSent || val === ""; sb.textContent = isSent ? "✓ Sent" : "Send answer";
     const res = $("res-" + i), marked = !open && i <= upto, show = marked || (open && (skip || locked)); res.hidden = !show;
-    if (marked){ const p = pts(myId,r,i), fk = S.game + ":" + r + ":" + i; if (i === upto && flashed !== fk){ flashed = fk; feedback(p > 0); } res.className = "res" + (p > 0 ? "" : " no"); res.textContent = answerText(r,i) + " · " + (T === "stake" ? signed(p) : p) + (Math.abs(p) === 1 ? " point" : " points"); }
+    if (marked){ const p = pts(myId,r,i), fk = S.game + ":" + r + ":" + i; if (i === upto && flashed !== fk){ flashed = fk; feedback(p > 0); } res.className = "res" + (p > 0 ? "" : " no"); res.textContent = answerText(r,i) + " · " + (T === "stake" ? signed(p) : p) + (Math.abs(p) === 1 ? " point" : " points") + ((fastest(r,i) || {}).id === myId ? " · ⚡ You were fastest" : ""); }
     else if (show){ res.className = "res"; res.textContent = skip ? "Skip played. This one is marked right." : "Locked in after clue " + (+myLock[r][i] + 1) + "."; }
   });
   const left = open ? R.qs.length - 1 - upto : 0; $("more").textContent = left > 0 ? left + (left === 1 ? " more question" : " more questions") + " to come." : "";
