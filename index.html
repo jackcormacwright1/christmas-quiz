@@ -135,6 +135,8 @@ ol.clues b{color:var(--brass);font-family:var(--display);font-size:.8em;white-sp
 .jc.back{background:repeating-linear-gradient(45deg,#b3312b 0 .7em,#8f2420 .7em 1.4em);color:#f6f0de}
 .jc.back .art{background:#15151d;border-color:#f6f0de}.jc.back .pip span:last-child{color:#f6f0de}.jc.back .nm{background:#f6f0de;color:#15151d}
 @keyframes jfloat{0%,100%{transform:translateY(0) rotate(-2.5deg)}50%{transform:translateY(-.5em) rotate(2.5deg)}}
+.jc.spin .art span{display:inline-block;animation:jspin 1.6s ease-out}
+@keyframes jspin{from{transform:rotateY(1800deg) scale(.6)}to{transform:none}}
 @keyframes jsheen{from{background-position:130% 0}to{background-position:-130% 0}}
 @keyframes jdeal{from{opacity:0;transform:translateY(-60px) rotate(-14deg) scale(.7)}to{opacity:1;transform:none}}
 .hand{display:flex;flex-wrap:wrap;gap:28px 22px;margin-top:26px}
@@ -344,14 +346,20 @@ const CARDS = {
  minus1:{e:"🔥", n:"Burnt the turkey", d:"You lose 1 point."},
  swap:{e:"🔀", n:"Swap", d:"Swap your score from the round just played with another team's.", target:true},
  skip:{e:"⏭️", n:"Skip", d:"Banked. Use it on any one later question to be marked right without answering."},
- coal:{e:"🪨", n:"Lump of coal", d:"Nothing. Better luck next time."}
+ coal:{e:"🪨", n:"Lump of coal", d:"Nothing. Better luck next time."},
+ coin:{e:"🪙", n:"Coin flip", d:"Heads you win 3 points, tails you lose 2. The coin is flipped on the big screen."},
+ give:{e:"🤝", n:"Season of giving", d:"Give 2 points to another team of your choice. It costs you nothing. If you don't choose, a team is picked at random.", target:true, verb:"Give to "},
+ peek:{e:"👀", n:"Peek", d:"Secretly look at another team's card.", target:true, verb:"Peek at "},
+ trade:{e:"🎴", n:"Trade", d:"Take another team's card, unseen. If it has already been played, you get nothing.", target:true, verb:"Trade with "},
+ mirror:{e:"🪞", n:"Mirror", d:"The next card played against you bounces back onto the team that played it."}
 };
 const LOOK = {double:["#d1453b","Uncommon"], pick:["#8a55c9","Uncommon"], robin:["#3f9a5f","Uncommon"], time:["#3f8fd0","Common"], shield:["#6f8fae","Uncommon"], gift:["#e0a932","Common"],
-  plus1:["#2fa39a","Common"], minus1:["#e07b2e","Common"], swap:["#d24a9c","Rare"], skip:["#5a63d6","Uncommon"], coal:["#7d7d86","Common"]};
+  plus1:["#2fa39a","Common"], minus1:["#e07b2e","Common"], swap:["#d24a9c","Rare"], skip:["#5a63d6","Uncommon"], coal:["#7d7d86","Common"],
+  coin:["#d9a520","Common"], give:["#c8443c","Common"], peek:["#2f8f7f","Uncommon"], trade:["#b3312b","Rare"], mirror:["#8fb8d8","Rare"]};
 const cardEl = (card, cls) => h("div", {class:"jc " + (cls || ""), style:"--c:" + LOOK[card][0]}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, LOOK[card][1])), h("div", {class:"art"}, h("span", null, CARDS[card].e)), h("div", {class:"nm"}, CARDS[card].n));
 const cardBack = (cls, label, art) => h("div", {class:"jc back " + (cls || "")}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, "?")), h("div", {class:"art"}, h("span", null, art || "🎄")), h("div", {class:"nm"}, label || "Secret"));
-const DEAL = {double:3, pick:3, robin:2, time:3, shield:2, gift:2, plus1:3, minus1:2, swap:1, skip:3, coal:2}; // how common each card is
-const SECRET = {shield:1, skip:1, double:1, time:1}; // cards that are held, and only revealed when they do something
+const DEAL = {double:3, pick:3, robin:2, time:3, shield:2, gift:2, plus1:3, minus1:2, swap:1, skip:3, coal:2, coin:4, give:2, peek:2, trade:2, mirror:2}; // how common each card is
+const SECRET = {shield:1, skip:1, double:1, time:1, mirror:1}; // cards that are held, and only revealed when they do something
 const JOKER_EVERY = [[0,"No jokers"],[1,"After every round"],[2,"Every 2nd round"],[3,"Every 3rd round"]];
 
 /* ---------- State ---------- */
@@ -470,25 +478,43 @@ function answerText(r,i){
 }
 const roundScore = (t,r) => roundTotal(t,r) * (doubled(t,r) ? 2 : 1);
 function resolve(){ // what every joker card has done so far, taken in the order the cards were played
-  const adj = {}, note = {}, shields = {}, add = (t,n) => { adj[t] = (adj[t] || 0) + n; };
+  const adj = {}, note = {}, shields = {}, mirrors = {}, add = (t,n) => { adj[t] = (adj[t] || 0) + n; };
   const docs = Object.keys(jokers).map(k => Object.assign({k}, jokers[k])).filter(j => CARDS[j.card] && teams[j.team]).sort((a,b) => (a.r - b.r) || ((+a.at || 0) - (+b.at || 0)));
-  const blocked = (victim, k) => { if (shields[victim] > 0){ shields[victim]--; note[k] = "Blocked by a shield."; return true; } return false; };
+  const guard = (victim, k) => { // a mirror is used before a shield
+    if (mirrors[victim] > 0){ mirrors[victim]--; note[k] = "Bounced back by a mirror."; return "mirror"; }
+    if (shields[victim] > 0){ shields[victim]--; note[k] = "Blocked by a shield."; return "shield"; } return ""; };
   for (const j of docs){
-    if (!j.played) continue;
+    if (!j.played || j.void) continue;
     if (j.card === "shield") shields[j.team] = (shields[j.team] || 0) + 1;
+    else if (j.card === "mirror") mirrors[j.team] = (mirrors[j.team] || 0) + 1;
     else if (j.card === "gift") add(j.team, 2);
     else if (j.card === "plus1") add(j.team, 1);
     else if (j.card === "minus1") add(j.team, -1);
-    else if (j.card === "pick" && teams[j.target]){ if (!blocked(j.target, j.k)){ add(j.team, 2); add(j.target, -2); } }
-    else if (j.card === "robin" && teams[j.from] && teams[j.to] && j.from !== j.to){ if (j.from === j.team || !blocked(j.from, j.k)){ add(j.from, -2); add(j.to, 2); } }
-    else if (j.card === "swap" && teams[j.target]){ if (!blocked(j.target, j.k)){ const a = roundScore(j.team, j.r), b = roundScore(j.target, j.r); add(j.team, b - a); add(j.target, a - b); } }
+    else if (j.card === "coin") add(j.team, j.flip === "heads" ? 3 : -2);
+    else if (j.card === "give" && teams[j.target]) add(j.target, 2);
+    else if (j.card === "pick" && teams[j.target]){ const g = guard(j.target, j.k); if (!g){ add(j.team, 2); add(j.target, -2); } else if (g === "mirror"){ add(j.team, -2); add(j.target, 2); } }
+    else if (j.card === "robin" && teams[j.from] && teams[j.to] && j.from !== j.to){ const g = j.from === j.team ? "" : guard(j.from, j.k);
+      if (!g){ add(j.from, -2); add(j.to, 2); } else if (g === "mirror"){ add(j.team, -2); add(j.to, 2); } }
+    else if (j.card === "swap" && teams[j.target]){ if (!guard(j.target, j.k)){ const a = roundScore(j.team, j.r), b = roundScore(j.target, j.r); add(j.team, b - a); add(j.target, a - b); } }
   }
-  return {adj, note, docs};
+  return {adj, note, docs, shields, mirrors};
 }
 function describe(j, res){
-  const C = CARDS[j.card]; let text = j.card === "pick" ? "Steals 2 points from " + tname(j.target) + "." : j.card === "swap" ? "Swaps scores for the last round with " + tname(j.target) + "."
-    : j.card === "robin" ? (j.from === j.to ? "Nothing to move." : "2 points go from " + tname(j.from) + " to " + tname(j.to) + ".") : C.d;
+  const C = CARDS[j.card], T = tname(j.target);
+  if (j.void) return "Card traded away to " + tname(j.by) + ".";
+  let text = j.card === "pick" ? "Steals 2 points from " + T + "." : j.card === "swap" ? "Swaps scores for the last round with " + T + "."
+    : j.card === "robin" ? (j.from === j.to ? "Nothing to move." : "2 points go from " + tname(j.from) + " to " + tname(j.to) + ".")
+    : j.card === "coin" ? (j.flip === "heads" ? "Heads! Wins 3 points." : "Tails. Loses 2 points.")
+    : j.card === "give" ? "Gives 2 points to " + T + (j.auto ? ", picked at random." : ".")
+    : j.card === "peek" ? "Peeked at " + T + "'s card."
+    : j.card === "trade" ? "Tried to trade with " + T + ", but that card had already been played." : C.d;
   const n = res.note[key(j.team, j.r)]; return n ? text + " " + n : text;
+}
+const holding = (t, r) => { const j = jokers[key(t, r)]; return !j || j.void || !CARDS[j.card] ? "nothing, because their card was traded away" : CARDS[j.card].e + " " + CARDS[j.card].n + ". " + CARDS[j.card].d; };
+function autoGive(){ // a Season of giving card that wasn't played goes to a random team
+  for (const k in jokers){ const j = jokers[k]; if (!j || j.r !== S.r || j.card !== "give" || j.played) continue;
+    const others = phoneIds().filter(id => id !== j.team); if (!others.length) continue;
+    jokers[k] = Object.assign({}, j, {played:true, auto:true, target:others[Math.floor(Math.random() * others.length)], at:Date.now()}); put("jokers/" + k, jokers[k]); }
 }
 const doneRounds = () => active().filter(i => (i < S.r || (i === S.r && (S.phase === "scores" || S.phase === "joker" || S.phase === "done"))) && !(type(i) === "sketch" && S.ord.length < 2));
 function table(){
@@ -539,6 +565,7 @@ function deal(){ // one random card per team; the team in last place never gets 
     for (const c in DEAL){ if (c === "time" && (!S.t || type(nextR) === "stake")) continue; if (id === last && (c === "coal" || c === "minus1")) continue; for (let i = 0; i < DEAL[c]; i++) pool.push(c); }
     const card = pool[Math.floor(Math.random() * pool.length)], doc = {team:id, r:S.r, card, played:!CARDS[card].target, at:now + n, for:nextR};
     if (card === "robin"){ doc.from = first; doc.to = last; }
+    if (card === "coin") doc.flip = Math.random() < .5 ? "heads" : "tails";
     jokers[key(id, S.r)] = doc; put("jokers/" + key(id, S.r), doc);
   });
 }
@@ -557,7 +584,7 @@ function next(){
   }
   else if (S.phase === "mark") S.q < last ? setState({q:S.q+1}) : setState({phase:"scores"});
   else if (S.phase === "scores"){ if (jokersDue()){ deal(); setState({phase:"joker", end:Date.now() + JOKER_SECS * 1000, lk:false}); } else startRound(nextRound()); }
-  else if (S.phase === "joker") startRound(nextRound());
+  else if (S.phase === "joker"){ autoGive(); startRound(nextRound()); }
 }
 function back(){
   const last = maxQ(S.r), T = type(S.r);
@@ -629,9 +656,10 @@ function renderHost(){
       h("div", {class:"hand"}, cards.map((j,n) => { const note = res.note[j.k], secret = SECRET[j.card], delay = "animation-delay:" + (n * .12).toFixed(2) + "s";
         const slot = (card, text, bad) => h("div", {class:"slot", style:delay}, h("div", {class:"who"}, tname(j.team)), card, h("div", {class:"jdesc" + (bad ? " bad" : "")}, text));
         if (!shown) return slot(cardBack("", "Secret"), "Holding a card.");
+        if (j.void) return slot(cardBack("", "Gone", "💨"), describe(j, res), true);
         if (secret) return slot(cardBack("", "Secret", "🤫"), "Kept for later.");
         if (!j.played) return slot(cardEl(j.card), "Ran out of time. The card is lost.", true);
-        return slot(cardEl(j.card), describe(j, res), !!note); }))));
+        return slot(cardEl(j.card, j.card === "coin" ? "spin" : ""), describe(j, res), !!note || j.whiff || (j.card === "coin" && j.flip !== "heads")); }))));
     kids.push(ctl(nextRound() != null ? "Next round: " + ROUNDS[nextRound()].name : "Final result", true));
   } else if (S.phase === "play" && T === "sketch"){
     const n = S.ord.length;
@@ -732,16 +760,34 @@ function renderSheet(){
 }
 
 /* ---------- Phone view: joker cards ---------- */
+function playJoker(target){
+  const k = key(myId, S.r), mine = jokers[k], now = Date.now(); if (!mine || mine.played) return;
+  if (mine.card !== "trade"){ jokers[k] = Object.assign({}, mine, {played:true, target, at:now}); put("jokers/" + k, jokers[k]); return renderPlay(); }
+  // Trade: take their card if it is still in their hand. A card that has already done its job stays where it is.
+  const tk = key(target, S.r), D = jokers[tk], g = resolve(); let take = false;
+  if (D && !D.void && CARDS[D.card]) take = CARDS[D.card].target ? !D.played : D.card === "shield" ? g.shields[target] > 0 : D.card === "mirror" ? g.mirrors[target] > 0 : D.card === "skip" ? skipsLeft(target) > 0 : D.card === "double" || D.card === "time";
+  if (take){
+    jokers[k] = {team:myId, r:S.r, card:D.card, played:!CARDS[D.card].target, at:now, for:D.for, via:target}; put("jokers/" + k, jokers[k]);
+    jokers[tk] = {team:target, r:S.r, card:"trade", played:true, void:true, by:myId, at:now, for:D.for}; put("jokers/" + tk, jokers[tk]);
+  } else { jokers[k] = Object.assign({}, mine, {played:true, target, whiff:true, at:now}); put("jokers/" + k, jokers[k]); }
+  renderPlay();
+}
 function renderJoker(){
-  const k = key(myId, S.r), j = jokers[k], C = j && CARDS[j.card], up = timeUp(), choosing = !!(C && C.target && !j.played && !up), slot = $("j-card"), which = C ? j.card : "none";
-  if (slot.dataset.card !== which){ slot.dataset.card = which; slot.replaceChildren(C ? cardEl(j.card, "big") : cardBack("big", "Wait", "🃏")); } // only rebuilt when the card changes, so it keeps bobbing
-  const note = C && resolve().note[k], lost = C && C.target && !j.played && up;
-  $("j-d").textContent = !C ? "The joker cards are being dealt. Watch the big screen." : lost ? "Out of time. The card is lost." : j.played && (C.target || note) ? describe(j, resolve()) : C.d + (SECRET[j.card] ? " Nobody else can see it." : "");
-  $("j-d").classList.toggle("bad", !!(note || lost));
+  const k = key(myId, S.r), j = jokers[k], C = j && CARDS[j.card], up = timeUp(), choosing = !!(C && C.target && !j.played && !up), slot = $("j-card"), which = !C ? "none" : j.void ? "void" : j.card;
+  if (slot.dataset.card !== which){ slot.dataset.card = which; slot.replaceChildren(which === "none" ? cardBack("big", "Wait", "🃏") : which === "void" ? cardBack("big", "Gone", "💨") : cardEl(j.card, "big")); } // only rebuilt when the card changes, so it keeps bobbing
+  const res = C ? resolve() : null, note = C && res.note[k], lost = C && C.target && !j.played && up && j.card !== "give";
+  const all = res ? res.docs.filter(d => d.r === S.r) : [], shown = up || all.every(d => d.played);
+  $("j-d").textContent = !C ? "The joker cards are being dealt. Watch the big screen."
+    : j.void ? "Your card was traded away by " + tname(j.by) + ". You never found out what it was."
+    : lost ? "Out of time. The card is lost."
+    : j.card === "coin" ? (shown ? describe(j, res) : C.d)
+    : j.card === "peek" && j.played ? tname(j.target) + " is holding: " + holding(j.target, S.r)
+    : j.played && (C.target || note) ? describe(j, res)
+    : (j.via ? "Traded from " + tname(j.via) + ". " : "") + C.d + (SECRET[j.card] ? " Nobody else can see it." : "");
+  $("j-d").classList.toggle("bad", !!(note || lost || j.void || j.whiff));
   $("jclock").hidden = !choosing; if (choosing) clockText($("jclock"));
-  const others = choosing ? phoneIds().filter(id => id !== myId) : [], box = $("j-targets"), sig = others.join(",");
-  if (box.dataset.sig !== sig){ box.dataset.sig = sig; box.replaceChildren(...others.map(id => h("button", {type:"button", onclick:() => { const d = Object.assign({}, jokers[k], {played:true, target:id, at:Date.now()}); jokers[k] = d; put("jokers/" + k, d); renderPlay(); }},
-    (j.card === "swap" ? "Swap with " : "Steal from ") + tname(id)))); }
+  const others = choosing ? phoneIds().filter(id => id !== myId) : [], box = $("j-targets"), sig = which + ":" + others.join(",");
+  if (box.dataset.sig !== sig){ box.dataset.sig = sig; box.replaceChildren(...others.map(id => h("button", {type:"button", onclick:() => playJoker(id)}, (C.verb || (j.card === "swap" ? "Swap with " : "Steal from ")) + tname(id)))); }
   $("j-res").hidden = true;
 }
 
@@ -842,7 +888,7 @@ let lastTick = -1;
 setInterval(() => {
   if (S.phase !== "play" && S.phase !== "joker") return;
   if (view === "host"){ if (!clockOn()) return; clockText($("clock"));
-    if (!S.lk && Date.now() >= S.end){ setState({lk:true}); sfx.buzz(); }
+    if (!S.lk && Date.now() >= S.end){ if (S.phase === "joker") autoGive(); setState({lk:true}); sfx.buzz(); }
     else if (!S.lk){ const s = secsLeft(); if (s <= 5 && s !== lastTick){ lastTick = s; sfx.tick(); } } }
   else if (gotState){ if (myTimeUp() !== wasUp){ if (wasUp === false && S.phase === "play" && type(S.r) === "sketch" && S.q === 0 && S.ord.includes(myId)){ live = null; saveDrawing(true); } renderPlay(); }
     else if (clockOn()) clockText(S.phase === "joker" ? $("jclock") : type(S.r) === "sketch" ? $("sclock") : $("pclock"), myBonus()); }
