@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas quiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<style>
+/* One visual world: spruce at night, brass lettering. Host = one big stage panel; phone = a single column answer sheet. */
+:root{color-scheme:dark;--bg:#0e231d;--panel:#16332a;--line:#2b5244;--ink:#f3efe3;--muted:#a9bdb2;--brass:#e6b655;--berry:#e0564c;--good:#7fd6a0;
+--display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--festive:"Mountains of Christmas","Bricolage Grotesque",cursive;--body:"Atkinson Hyperlegible",Verdana,sans-serif}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(ellipse 120% 60% at 50% 0,#1b4234 0%,var(--bg) 70%) fixed;color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45}
+h1,h2,h3{font-family:var(--display);font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:.6em 1em}
+button:hover{border-color:var(--brass)}
+button.primary{background:var(--brass);color:#1c1606;border-color:var(--brass);font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+input{font:inherit;color:var(--ink);background:#0a1a15;border:1px solid var(--line);border-radius:10px;padding:.65em .8em;width:100%}
+input:disabled{opacity:.6}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+[hidden]{display:none!important}
+.muted{color:var(--muted)}
+svg.draw{display:block;background:var(--ink);border-radius:14px;width:min(100%,58vh);aspect-ratio:1;margin:14px 0}
+svg.draw polyline{fill:none;stroke:#0e231d;stroke-width:10;stroke-linecap:round;stroke-linejoin:round}
+/* Decorations sit behind everything you read or press */
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.top,main,#lights{position:relative;z-index:1}
+#lights{display:flex;justify-content:space-around;height:26px;border-top:2px solid #06120e;overflow:hidden}
+#lights i{width:10px;height:14px;margin-top:3px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:var(--c);box-shadow:0 0 10px 2px var(--c);animation:twinkle 1.8s ease-in-out infinite alternate}
+@keyframes twinkle{from{opacity:1}to{opacity:.3;box-shadow:0 0 0 0 var(--c)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top h1{font-family:var(--festive);font-size:1.9rem;color:var(--brass);letter-spacing:.01em}
+.top .right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.top button{padding:.35em .8em;font-size:.85rem}
+#status{font-size:.85rem}
+
+/* Host screen */
+#host{padding:24px 20px 40px;max-width:1200px;margin:0 auto}
+.stage{position:relative;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(28px,4vw,48px) clamp(20px,4vw,48px) clamp(20px,4vw,48px);box-shadow:0 18px 40px #0006}
+.stage::before{content:"";position:absolute;inset:0 0 auto 0;height:9px;background:repeating-linear-gradient(135deg,var(--berry) 0 14px,var(--ink) 14px 28px)}
+.festive{font-family:var(--festive);font-size:clamp(2rem,4vw,3rem);color:var(--brass);margin:0 0 .3em}
+details.pickr{margin-top:28px;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+details.pickr summary{cursor:pointer;font-weight:700;color:var(--brass)}
+.head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.eyebrow{font-size:.9rem;letter-spacing:.08em;text-transform:uppercase;color:var(--brass);font-weight:700;margin:0}
+.clock{font-family:var(--display);font-weight:800;font-size:clamp(2rem,6vw,4.5rem);line-height:1;font-variant-numeric:tabular-nums;color:var(--brass);white-space:nowrap}
+.clock.low{color:var(--berry)}
+.bigq{font-family:var(--display);font-weight:800;font-size:clamp(1.8rem,4.6vw,3.6rem);margin:.35em 0 .5em;text-wrap:balance}
+.bigq.emoji{font-size:clamp(3rem,10vw,7rem);letter-spacing:.1em}
+.opts{display:grid;gap:12px;margin:18px 0}
+.opt{display:flex;gap:14px;align-items:baseline;border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:clamp(1.05rem,2.2vw,1.6rem)}
+.opt b{color:var(--brass);font-family:var(--display)}
+.opt.hit{border-color:var(--good);background:#173d2c}
+.answer{font-family:var(--display);font-size:clamp(1.3rem,3vw,2.3rem);color:var(--good);margin:.2em 0 .1em;text-wrap:balance}
+.note{color:var(--muted);max-width:65ch}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.chip{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#0f2720;text-align:left;min-width:150px}
+.chip .n{font-weight:700;display:block}
+.chip .a{display:block;color:var(--muted);overflow-wrap:anywhere}
+.chip.in{border-color:var(--good)}
+.chip .p{float:right;margin-left:10px;font-family:var(--display);font-weight:800;color:var(--muted)}
+.chip.win{border-color:var(--good);background:#173d2c}.chip.win .p{color:var(--good)}
+.chip.lose{border-color:var(--berry);background:#3a1f1c}.chip.lose .p{color:var(--berry)}
+.ctl{display:flex;gap:10px;justify-content:space-between;margin-top:18px;flex-wrap:wrap}
+.ctl .grp{display:flex;gap:10px;flex-wrap:wrap}
+.lobby{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:32px;align-items:start}
+.split{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:start}
+@media (max-width:760px){.lobby,.split{grid-template-columns:1fr}}
+#qr{background:#fff;border-radius:14px;padding:10px;line-height:0}
+#qr svg{width:100%;height:auto}
+.rounds{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.rounds label{display:flex;gap:10px;align-items:baseline;cursor:pointer}
+.rounds input{width:auto;accent-color:var(--brass)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.seg button{padding:.35em .8em}
+.seg button[aria-pressed="true"]{background:var(--brass);color:#1c1606;border-color:var(--brass);font-weight:700}
+.row{display:flex;gap:8px;margin-top:10px}.row input{flex:1}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:clamp(.95rem,1.8vw,1.4rem)}
+th,td{padding:.45em .5em;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{font-size:.75em;color:var(--muted);font-weight:400}
+td.tot{font-family:var(--display);font-weight:800;color:var(--brass)}
+td input{width:4.5em;text-align:right;padding:.3em .4em}
+.x{padding:0 .45em;margin-left:8px;font-size:.85rem}
+.sub{margin-top:28px}
+.scroll{overflow-x:auto}
+
+/* Phone view */
+#play{padding:18px 16px 60px;max-width:560px;margin:0 auto}
+#play h2{font-family:var(--festive);font-size:2rem;color:var(--brass);margin-bottom:.3em}
+.banner{border:1px solid var(--berry);background:#3a1f1c;border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:.92rem}
+.pclock{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;font-family:var(--display);font-weight:800;font-size:1.4rem;color:var(--brass);font-variant-numeric:tabular-nums}
+.pclock.low{color:var(--berry)}
+.item{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:14px;margin-top:12px}
+.item.shut{opacity:.7}
+.item label,.item .ql{display:block;margin-bottom:8px}
+.item .num{color:var(--brass);font-weight:700;margin-right:.4em}
+.item .big{font-size:2rem;letter-spacing:.08em}
+.pick{display:block;width:100%;text-align:left;margin-top:8px}
+.pick[aria-pressed="true"],.stk[aria-pressed="true"]{background:var(--brass);color:#1c1606;border-color:var(--brass);opacity:1}
+.stakes{display:flex;gap:6px;align-items:center;margin:4px 0 12px;flex-wrap:wrap}.stk{padding:.45em .9em;font-weight:700}
+.res{margin-top:8px;font-size:.95rem;color:var(--good)}.res.no{color:var(--muted)}
+#pad{display:block;width:100%;aspect-ratio:1;background:var(--ink);border-radius:14px;touch-action:none;margin-top:10px}
+#pad.shut{opacity:.6}
+.prompt{font-family:var(--display);font-weight:800;font-size:1.6rem;color:var(--brass);margin:.1em 0 .2em}
+#play table{font-size:1rem}
+</style>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<header class="top">
+  <h1>Christmas quiz</h1>
+  <div class="right">
+    <span id="status" class="muted">Connecting…</span>
+    <button id="switch" type="button">Phone view</button>
+  </div>
+</header>
+<div id="lights" aria-hidden="true"></div>
+
+<main id="host" hidden><div id="host-main"></div></main>
+
+<main id="play" hidden>
+  <div id="cant" class="banner" hidden></div>
+  <section id="join">
+    <h2>Join the quiz</h2>
+    <p class="muted">Pick a team name. One phone per team.</p>
+    <form id="joinform"><div class="row"><input id="teamname" maxlength="30" placeholder="Team name" autocomplete="off" aria-label="Team name"><button class="primary" type="submit">Join</button></div></form>
+  </section>
+  <section id="wait" hidden><h2 id="wait-h"></h2><p class="muted" id="wait-p"></p></section>
+  <section id="sheet" hidden>
+    <p class="eyebrow" id="sheet-eyebrow"></p>
+    <h2 id="sheet-h"></h2>
+    <p class="muted" id="sheet-p"></p>
+    <div id="pclock" class="pclock" hidden></div>
+    <div id="items"></div>
+    <p class="muted" id="more"></p>
+  </section>
+  <section id="sketch" hidden>
+    <p class="eyebrow" id="sk-eyebrow"></p>
+    <h2 id="sk-h"></h2>
+    <div id="sclock" class="pclock" hidden></div>
+    <p class="prompt" id="sk-prompt" hidden></p>
+    <p class="muted" id="sk-p"></p>
+    <div id="sk-draw" hidden>
+      <canvas id="pad" width="600" height="600" aria-label="Drawing pad"></canvas>
+      <div class="row"><button type="button" id="sk-undo">Undo</button><button type="button" id="sk-clear">Clear</button></div>
+    </div>
+    <div id="sk-guess" class="item" hidden><label for="a-guess">What is it?</label><input id="a-guess" autocomplete="off" autocapitalize="off" placeholder="Your guess"></div>
+    <div class="res" id="sk-res" hidden></div>
+  </section>
+  <section id="board" hidden><h2 id="board-h">Scores</h2><div id="board-t" class="scroll"></div></section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+"use strict";
+// Shared storage: one small table in Supabase. This key is the public (anon) key, which is meant to live in web pages.
+const API = "https://meweudsknqceualfqdld.supabase.co/rest/v1/quiz_docs";
+const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ld2V1ZHNrbnFjZXVhbGZxZGxkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxOTM2NTQsImV4cCI6MjExMzc2OTY1NH0.qf2rqZB6H297lb7trfbta_a3-ncjxMh9KY2_LsgnIic";
+const HDR = {apikey:KEY, Authorization:"Bearer " + KEY, "Content-Type":"application/json"};
+const PAGE_URL = /^https?:/.test(location.protocol) ? location.origin + location.pathname : "";
+
+/* ---------- The quiz ----------
+   Round types:
+   text     typed answer, matched against ok
+   choice   pick a letter
+   closest  nearest number wins
+   rare     any valid answer scores, and the fewer teams that gave it the more it scores
+   hive     no right answer: you score a point for every other team that wrote the same thing
+   sketch   every team draws a secret prompt, then one other team guesses each drawing
+   stake    teams see the topic, stake 1 to 5 points, then answer: right wins the stake, wrong loses it */
+const ROUNDS = [
+ {name:"Say what you see", type:"text", blurb:"Each set of pictures spells out a Christmas song or film. One point each.", emoji:true, qs:[
+  {q:"🤫 🌃", a:"Silent Night", ok:["silent night"]},
+  {q:"🔔 🔔 🪨", a:"Jingle Bell Rock", ok:["jingle bell rock","jingle bells rock"]},
+  {q:"🎅 👶", a:"Santa Baby", ok:["santa baby"]},
+  {q:"3️⃣ 👑", a:"We Three Kings", ok:["we three kings","three kings"]},
+  {q:"🚗 🏠 🎄", a:"Driving Home for Christmas", ok:["driving home for christmas","driving home for xmas"]},
+  {q:"😱 🌙 ⬅️ 🎄", a:"The Nightmare Before Christmas", ok:["nightmare before christmas","nightmare before xmas"]}
+ ]},
+ {name:"Spot the lie", type:"choice", blurb:"Three statements. Two are true. Pick the one that is false. One point each.", qs:[
+  {q:"Which of these is false?", opts:["“Jingle Bells” was the first song broadcast from space.","Rudolph is one of the reindeer named in the 1823 poem “A Visit from St Nicholas”.","Tinsel was originally made from real silver."], ok:"B", a:"B is the lie. Rudolph was invented in 1939 for a department store giveaway."},
+  {q:"Which of these is false?", opts:["Boxing Day is named after the boxing matches traditionally held on it.","Mince pies originally contained meat.","In the 1640s, Parliament banned Christmas celebrations in England."], ok:"A", a:"A is the lie. The name comes from Christmas boxes: gifts and tips for servants and tradespeople."},
+  {q:"Which of these is false?", opts:["The poinsettia is native to Mexico.","Robins are on Christmas cards partly because red-coated Victorian postmen were nicknamed robins.","Mistletoe is a type of fungus."], ok:"C", a:"C is the lie. Mistletoe is a parasitic plant."},
+  {q:"Which of these is false?", opts:["Santa first wore red in a 1931 Coca-Cola advert.","The X in “Xmas” comes from the Greek letter chi, the first letter of “Christ” in Greek.","Father Christmas was often drawn in green before red became standard."], ok:"A", a:"A is the lie. Red-suited Santas were common decades before the adverts."},
+  {q:"Which of these is false?", opts:["Reindeer eyes change colour, from gold in summer to blue in winter.","Reindeer cannot swim.","Both male and female reindeer grow antlers."], ok:"B", a:"B is the lie. Reindeer are strong swimmers."},
+  {q:"Which of these is false?", opts:["The Apollo 8 crew were orbiting the Moon on Christmas Eve 1968.","Isaac Newton was born on Christmas Day.","Charles Dickens died on Christmas Day."], ok:"C", a:"C is the lie. Dickens died in June 1870."}
+ ]},
+ {name:"Scrambled", type:"text", blurb:"Unscramble the letters to find something Christmassy. One point each.", qs:[
+  {q:"LISTEN", a:"Tinsel", ok:["tinsel"]},
+  {q:"SERPENTS", a:"Presents", ok:["presents"]},
+  {q:"COST KING", a:"Stocking", ok:["stocking"]},
+  {q:"RED IN ERE", a:"Reindeer", ok:["reindeer"]},
+  {q:"MOTELIEST", a:"Mistletoe", ok:["mistletoe"]},
+  {q:"BADGER REIGN", a:"Gingerbread", ok:["gingerbread"]}
+ ]},
+ {name:"Plots told badly", type:"text", blurb:"Name the Christmas film from an accurate but unhelpful summary. One point each.", qs:[
+  {q:"A man in tights discovers his employer has lied to him about who he is, tracks down his father and wrecks a publishing deal.", a:"Elf", ok:["elf"]},
+  {q:"An off-duty policeman with no shoes ruins a carefully planned robbery at an office party.", a:"Die Hard", ok:["die hard","diehard"]},
+  {q:"A forgotten child chooses to injure two burglars repeatedly instead of phoning the police.", a:"Home Alone", ok:["home alone"]},
+  {q:"A man is shown that his town would be worse off without him, then his neighbours pay off his debts.", a:"It's a Wonderful Life", ok:["its a wonderful life","wonderful life"]},
+  {q:"A frog and a pig struggle on low wages until their boss, Michael Caine, has a bad night's sleep.", a:"The Muppet Christmas Carol", ok:["muppet christmas carol","muppets christmas carol","muppet xmas carol","muppets"]},
+  {q:"A teenager ignores three simple pet-care rules and his home town is destroyed.", a:"Gremlins", ok:["gremlins","gremlin"]}
+ ]},
+ {name:"Hive mind", type:"hive", blurb:"There are no right answers. Write what you think everyone else will write: you score a point for every other team that matches you, up to 3.", qs:[
+  {q:"Name a Christmas film.", groups:[["Home Alone"],["Elf"],["Die Hard","diehard"],["Love Actually"],["It's a Wonderful Life","wonderful life"],["The Muppet Christmas Carol","muppet"],["The Grinch","grinch"],["The Polar Express","polar express"],["The Holiday","holiday"],["Miracle on 34th Street","miracle"],["The Snowman","snowman"],["Nativity!","nativity"],["A Christmas Carol","christmas carol","scrooge"],["Gremlins","gremlin"],["The Santa Clause","santa clause"],["Arthur Christmas"]]},
+  {q:"Name something you find inside a Christmas cracker.", groups:[["Paper hat","hat","crown"],["Joke"],["Snap","bang","banger","strip"],["Fortune fish","fish"],["Nail clippers","clipper"],["Screwdrivers","screwdriver"],["Dice"],["Playing cards","cards"],["Keyring","key ring"],["Comb"],["Magic trick","magic","trick"],["Puzzle"],["Tape measure"],["Bottle opener"],["Spinning top"],["Toy","gift","prize","present","tat"]]},
+  {q:"Name a Christmas carol.", groups:[["Silent Night"],["Away in a Manger","manger"],["O Come All Ye Faithful","faithful","adeste"],["Hark! The Herald Angels Sing","hark","herald"],["Once in Royal David's City","royal david"],["Good King Wenceslas","wenceslas"],["Jingle Bells","jingle"],["We Three Kings","three kings"],["O Little Town of Bethlehem","little town"],["In the Bleak Midwinter","bleak"],["The Twelve Days of Christmas","twelve days","12 days"],["Ding Dong Merrily on High","ding dong"],["The Holly and the Ivy","holly"],["God Rest Ye Merry Gentlemen","god rest"],["Joy to the World","joy to"],["The First Noel","noel","nowell"],["Deck the Halls","deck the"],["Little Donkey","donkey"],["O Holy Night","holy night"],["While Shepherds Watched","shepherds"],["We Wish You a Merry Christmas","we wish"]]},
+  {q:"Name something that goes wrong on Christmas Day.", groups:[["The dinner","turkey","dinner","burn","oven","food","cook","gravy","potato","sprout","lunch"],["An argument","argu","row","fight","fall out","falling out","bicker","politics"],["No batteries","batter"],["Too much drink","drunk","drink","wine","booze","sherry","hangover"],["The presents","present","gift","toy","receipt","wrong size"],["The tree or lights","tree","lights","fuse"],["A power cut","power","electric"],["Someone is ill","sick","ill","cold","flu"],["A board game","monopoly","game","charades"],["The pets","dog","cat"],["The weather","weather","rain","snow"],["Travel","car","train","traffic","late"]]},
+  {q:"Name a Christmas song that is not a carol.", groups:[["Last Christmas","wham"],["All I Want for Christmas Is You","all i want","mariah"],["Fairytale of New York","fairytale","fairy tale","pogues"],["Merry Xmas Everybody","merry xmas everybody","merry christmas everybody","slade"],["Driving Home for Christmas","driving home"],["Do They Know It's Christmas?","do they know","band aid"],["White Christmas"],["Rockin' Around the Christmas Tree","rockin","rocking"],["Wonderful Christmastime","wonderful christmas"],["I Wish It Could Be Christmas Everyday","i wish it could","wizzard"],["Stop the Cavalry","cavalry"],["Jingle Bell Rock"],["Santa Baby"],["Mistletoe and Wine","mistletoe"],["Let It Snow"],["Feliz Navidad","feliz"],["Stay Another Day","stay another"],["Step into Christmas","step into"],["Santa Claus Is Comin' to Town","santa claus is"],["Merry Christmas Everyone","merry christmas everyone","shakin"],["It's Beginning to Look a Lot Like Christmas","beginning to look"],["Lonely This Christmas","lonely this"]]},
+  {q:"Name something people do between Christmas and New Year.", groups:[["Eat leftovers","leftover","eat","cheese","chocolate","sandwich"],["Go to the sales","sale","shop"],["Go for a walk","walk"],["Sleep or nothing at all","sleep","nap","nothing","sofa","lie in","rest","relax"],["Watch TV","tv","telly","film","watch","television","movie"],["Drink","drink","pub"],["Forget what day it is","what day","forget"],["Work"],["See family or friends","visit","family","relatives","friends"],["Play games or do a jigsaw","game","puzzle","jigsaw"],["Return presents","return","exchange"],["Tidy up","tidy","clean","recycl"]]}
+ ]},
+ {name:"Sketch it", type:"sketch", blurb:"Every team draws a secret prompt on their phone. Then each drawing goes up on the big screen and one other team has to guess it. Get it right and the artists and the guessers both score 3.", qs:[]},
+ {name:"The rarer the better", type:"rare", blurb:"Every question has lots of right answers. Give one. If no other team gave it you get 3 points, if one other team did you get 2, and otherwise 1. Wrong answers get nothing.", qs:[
+  {q:"Name one of Santa's reindeer. Rudolph counts.", a:"Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner, Blitzen or Rudolph",
+   valid:[["Dasher"],["Dancer"],["Prancer"],["Vixen"],["Comet"],["Cupid"],["Donner","donder","dunder"],["Blitzen","blixem","blitzer"],["Rudolph","rudolf"]]},
+  {q:"Name a gift from “The Twelve Days of Christmas”.", a:"Partridge, turtle doves, French hens, calling birds, gold rings, geese, swans, maids, ladies, lords, pipers or drummers",
+   valid:[["Partridge"],["Turtle doves","turtle dove","doves"],["French hens","french hen","hens"],["Calling birds","calling bird","colly bird"],["Gold rings","gold ring","golden ring","rings"],["Geese","goose"],["Swans","swan"],["Maids","maid","milking"],["Ladies","lady","dancing"],["Lords","lord","leaping"],["Pipers","piper","piping"],["Drummers","drummer","drumming"]]},
+  {q:"Name a character in “A Christmas Carol”.", a:"Scrooge, Marley, the three Spirits, the Cratchits, Tiny Tim, Fred, Fezziwig, Belle, Fan and more",
+   valid:[["Tiny Tim","tim"],["Mrs Cratchit","emily cratchit"],["Martha Cratchit","martha"],["Peter Cratchit","peter"],["Belinda Cratchit","belinda"],["Bob Cratchit","cratchit","bob"],["Fred","nephew"],["Jacob Marley","marley"],["Ghost of Christmas Past","christmas past","past"],["Ghost of Christmas Present","christmas present","present"],["Ghost of Christmas Yet to Come","yet to come","future"],["Fezziwig"],["Belle"],["Fan","fanny"],["Old Joe"],["Mrs Dilber","dilber"],["Dick Wilkins","wilkins"],["Topper"],["Ignorance and Want","ignorance","want"],["Ebenezer Scrooge","scrooge","ebenezer"]]},
+  {q:"Name something on the plate at a traditional British Christmas dinner.", a:"Turkey, roast potatoes, sprouts, pigs in blankets, stuffing, gravy and so on. The host has the final say.",
+   valid:[["Turkey"],["Roast potatoes","roast potato","roasties","potato","spuds"],["Sprouts","sprout"],["Pigs in blankets","pigs in blanket","pig in blanket","chipolata"],["Stuffing"],["Gravy"],["Cranberry sauce","cranberry"],["Bread sauce"],["Parsnips","parsnip"],["Carrots","carrot"],["Red cabbage","cabbage"],["Yorkshire pudding","yorkshire","yorkie"],["Goose"],["Ham","gammon"],["Peas"],["Swede"],["Cauliflower cheese","cauliflower"],["Nut roast"],["Beef"],["Broccoli"]]},
+  {q:"Name a chocolate in a tub of Celebrations.", a:"Mars, Snickers, Twix, Milky Way, Bounty, Galaxy, Galaxy Caramel or Maltesers Teasers",
+   valid:[["Mars"],["Snickers","snicker"],["Twix"],["Milky Way","milkyway"],["Bounty"],["Galaxy Caramel","caramel"],["Galaxy"],["Maltesers Teasers","malteser","teaser"]]},
+  {q:"Santa's neighbours: name a country with land inside the Arctic Circle.", a:"Norway, Sweden, Finland, Russia, the USA (Alaska), Canada, Denmark (Greenland) or Iceland (the island of Grímsey)",
+   valid:[["Norway"],["Sweden"],["Finland"],["Russia"],["United States","usa","us","america","alaska"],["Canada"],["Denmark","greenland"],["Iceland"]]}
+ ]},
+ {name:"What comes next?", type:"text", blurb:"Finish each sequence. One point each.", qs:[
+  {q:"Partridge · Turtle doves · French hens · ?", a:"Calling birds (or colly birds)", ok:["calling birds","colly birds","calling bird","colly bird"]},
+  {q:"Balthazar · Caspar · ?", a:"Melchior", ok:["melchior","melchoir"]},
+  {q:"Dasher · Dancer · Prancer · ?", a:"Vixen", ok:["vixen"]},
+  {q:"Nazareth · Bethlehem · ?", a:"Egypt", ok:["egypt"]},
+  {q:"Christmas Past · Christmas Present · ?", a:"Christmas Yet to Come", ok:["yet to come","future"]},
+  {q:"O · T · T · F · F · S · S · E · N · T · E · ?", a:"T, for twelve. They are the first letters of one to twelve.", ok:["t","twelve","12"]}
+ ]},
+ {name:"Real or invented?", type:"choice", blurb:"Is this a real place in Britain, or did the quizmaster make it up? One point each.", qs:[
+  {q:"Cold Christmas, Hertfordshire", opts:["Real","Invented"], ok:"A", a:"Real."},
+  {q:"Tinsel Magna, Leicestershire", opts:["Real","Invented"], ok:"B", a:"Invented."},
+  {q:"Pudding Norton, Norfolk", opts:["Real","Invented"], ok:"A", a:"Real."},
+  {q:"Nether Sprout, Wiltshire", opts:["Real","Invented"], ok:"B", a:"Invented."},
+  {q:"Christmas Common, Oxfordshire", opts:["Real","Invented"], ok:"A", a:"Real."},
+  {q:"Brandy Butterwick, North Yorkshire", opts:["Real","Invented"], ok:"B", a:"Invented."}
+ ]},
+ {name:"Finish the cracker joke", type:"text", blurb:"One point for the real punchline. The host can also give the point to a better one.", qs:[
+  {q:"What do you get if you cross a snowman with a vampire?", a:"Frostbite", ok:["frostbite","frost bite"]},
+  {q:"Why did Santa's helper go to the doctor?", a:"He had low elf-esteem", ok:["elf esteem","elfesteem"]},
+  {q:"Who hides in the bakery at Christmas?", a:"A mince spy", ok:["mince spy"]},
+  {q:"What does Santa do when the elves misbehave?", a:"He gives them the sack", ok:["sack"]},
+  {q:"What do you get if you eat Christmas decorations?", a:"Tinselitis", ok:["tinselitis","tinsilitis","tinsellitis","tinsillitis"]},
+  {q:"What do you call an old snowman?", a:"Water", ok:["water","puddle"]}
+ ]},
+ {name:"Closest wins", type:"closest", blurb:"Nobody is expected to know these. The closest guess gets 2 points, and a spot-on answer gets 3.", qs:[
+  {q:"If you received every gift in “The Twelve Days of Christmas”, repeats included, how many gifts would you have?", a:"364", n:364},
+  {q:"In what year was the first commercial Christmas card sent?", a:"1843", n:1843},
+  {q:"How long is “It's a Wonderful Life”, in minutes?", a:"130 minutes", n:130},
+  {q:"In what year did Norway first send a Christmas tree to Trafalgar Square?", a:"1947", n:1947},
+  {q:"In what year was the first royal Christmas message broadcast on the radio?", a:"1932", n:1932},
+  {q:"How far is it from London to the North Pole in a straight line, in kilometres?", a:"About 4,280 km", n:4280}
+ ]},
+ {name:"Stake your points", type:"stake", blurb:"The last round. You see the topic first and stake 1 to 5 of your points. Then the question: get it right and you win your stake, get it wrong and you lose it.", qs:[
+  {topic:"Reindeer", clue:"What to call one.", q:"What is a male reindeer called: a bull, a buck or a stag?", a:"A bull", ok:["bull"]},
+  {topic:"Christmas number ones", clue:"A band from 1973.", q:"Which band had the 1973 UK Christmas number one with “Merry Xmas Everybody”?", a:"Slade", ok:["slade"]},
+  {topic:"A Christmas Carol", clue:"A minor character.", q:"What is the name of the fiancée who breaks off her engagement to the young Scrooge?", a:"Belle", ok:["belle"]},
+  {topic:"Christmas on the map", clue:"Who owns an island.", q:"Christmas Island, in the Indian Ocean, is a territory of which country?", a:"Australia", ok:["australia"]},
+  {topic:"Merry Christmas in other languages", clue:"Somewhere cold.", q:"“God Jul” means Merry Christmas. Name a language it comes from.", a:"Swedish, Norwegian or Danish", ok:["swedish","sweden","norwegian","norway","danish","denmark"]},
+  {topic:"The Nativity, by the book", clue:"You need two names.", q:"Only two of the four Gospels describe the birth of Jesus. Which two?", a:"Matthew and Luke", all:["matthew","luke"]}
+ ]}
+];
+const SKETCH = [
+ {p:"A partridge in a pear tree", ok:["partridge"]}, {p:"Santa stuck in a chimney", ok:["chimney"]}, {p:"Pigs in blankets", ok:["pigs in blanket","pig in blanket"]},
+ {p:"Good King Wenceslas", ok:["wenceslas","wenceslaus"]}, {p:"Kissing under the mistletoe", ok:["mistletoe"]}, {p:"A snowball fight", ok:["snowball"]},
+ {p:"The three wise men", ok:["wise men","wisemen","three kings","magi"]}, {p:"Pulling a cracker", ok:["cracker"]}, {p:"A Christmas jumper", ok:["jumper","sweater"]},
+ {p:"Carol singers", ok:["carol"]}, {p:"An advent calendar", ok:["advent"]}, {p:"Brussels sprouts", ok:["sprout"]}
+];
+const LETTERS = ["A","B","C","D"], TIMES = [0,20,30,45,60], DRAW_SECS = 75, SKETCH_PTS = 3;
+
+/* ---------- State ---------- */
+// t = seconds per question (0 = no timer), end = when the current question closes, lk = closed by the host screen, off = rounds left out,
+// st = step inside a question (stake: 0 staking, 1 answering; sketch: 0 guessing, 1 revealed), ord + seed = who draws what in the sketch round
+let S = {phase:"lobby", r:0, q:0, st:0, t:30, end:0, lk:false, off:{}, ord:[], seed:0};
+let teams = {}, answers = {}, marks = {}, draws = {};
+let gotState = false, online = false, fails = 0, cantSave = false;
+let view = "play", armed = false, roundsOpen = false;
+const $ = id => document.getElementById(id);
+const key = (t,r) => t + "_" + r;
+const ls = { get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }, set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} } };
+const lsObj = k => { try{ return JSON.parse(ls.get(k) || "{}") || {} }catch(e){ return {} } };
+let myId = ls.get("xq-id"), myName = ls.get("xq-name"), myAns = lsObj("xq-ans"), myStk = lsObj("xq-stk");
+
+function h(tag, attrs, ...kids){
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})){ const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k.slice(0,2) === "on") e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v); }
+  for (const c of kids.flat()){ if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return e;
+}
+function drawing(strokes){
+  const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
+  s.setAttribute("viewBox", "0 0 1000 1000"); s.setAttribute("class", "draw"); s.setAttribute("role", "img"); s.setAttribute("aria-label", "A team's drawing");
+  (Array.isArray(strokes) ? strokes : []).forEach(st => { if (!Array.isArray(st)) return; const p = [];
+    for (let i = 0; i + 1 < st.length; i += 2) p.push((+st[i] || 0) + "," + (+st[i+1] || 0));
+    if (!p.length) return; if (p.length === 1) p.push(p[0]);
+    const l = document.createElementNS(NS, "polyline"); l.setAttribute("points", p.join(" ")); s.append(l); });
+  return s;
+}
+const type = r => ROUNDS[r].type;
+const phoneIds = () => Object.keys(teams).filter(id => !teams[id].manual).sort();
+const tname = id => (teams[id] && teams[id].name) || "A team";
+const maxQ = r => type(r) === "sketch" ? S.ord.length : ROUNDS[r].qs.length - 1;
+const active = () => ROUNDS.map((_,i) => i).filter(i => !S.off[i]);
+const pos = r => { const p = active().indexOf(r); return p < 0 ? 0 : p; };
+const clockOn = () => S.t > 0 && S.phase === "play" && !(type(S.r) === "stake" && S.st === 0) && !(type(S.r) === "sketch" && S.q >= 1 && S.st === 1);
+const timeUp = () => clockOn() && (S.lk || Date.now() >= S.end);
+const secsLeft = () => Math.max(0, Math.ceil((S.end - Date.now()) / 1000));
+const sk = { drawer:k => S.ord[k], guesser:k => S.ord[(k + 1) % S.ord.length], prompt:k => SKETCH[(S.seed + k) % SKETCH.length] };
+
+/* ---------- Saving: one write at a time per document, latest wins ---------- */
+const pending = {}, busy = {}, wrote = {};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function put(path, data){ pending[path] = data; if (!busy[path]) flush(path); }
+async function flush(path){
+  busy[path] = true;
+  while (path in pending){ const d = pending[path]; delete pending[path]; let ok = false;
+    for (let tries = 0; tries < 3 && !ok; tries++){
+      try {
+        const res = d === null
+          ? await fetch(API + "?path=eq." + encodeURIComponent(path), {method:"DELETE", headers:HDR})
+          : await fetch(API + "?on_conflict=path", {method:"POST", headers:Object.assign({Prefer:"resolution=merge-duplicates,return=minimal"}, HDR), body:JSON.stringify({path, data:d, updated_at:new Date().toISOString()})});
+        ok = res.ok; if (!ok && res.status < 500) break;
+      } catch(e){}
+      if (!ok) await sleep(700);
+    }
+    wrote[path] = Date.now();
+    if (cantSave !== !ok){ cantSave = !ok; render(); }
+  }
+  busy[path] = false;
+}
+
+/* ---------- Scoring ---------- */
+const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g,"").replace(/^(the|a|an) /,"").replace(/\s+/g," ").trim();
+const num = v => { const x = parseFloat(String(v).replace(/[, ]/g,"")); return isNaN(x) ? null : x; };
+const ans = (t,r,i) => { const d = answers[key(t,r)]; const v = d && d.a ? d.a[i] : null; return v == null ? "" : String(v); };
+const hit = (n, o) => { o = norm(o); return n === o || (o.length >= 4 && n.includes(o)); };
+function canon(Q, v){ const n = norm(v); if (!n) return null; for (const e of Q.valid) if (e.some(o => hit(n, o))) return e[0]; return null; }
+function hiveKey(Q, v){ const n = norm(v); if (!n) return null; for (const e of Q.groups) if (e.some(o => hit(n, o))) return e[0]; return n.replace(/s$/, ""); }
+function stakeOf(t,r,i){ const d = answers[key(t,r)], v = d && d.s ? +d.s[i] : 0; return v >= 1 && v <= 5 ? Math.round(v) : 1; }
+function auto(t,r,i){
+  const R = ROUNDS[r], Q = R.qs[i], v = ans(t,r,i);
+  if (R.type === "stake"){ const n = norm(v), right = n !== "" && (Q.all ? Q.all.every(o => n.includes(norm(o))) : Q.ok.some(o => hit(n, o))); return right ? stakeOf(t,r,i) : -stakeOf(t,r,i); }
+  if (v === "") return 0;
+  if (R.type === "choice") return v === Q.ok ? 1 : 0;
+  if (R.type === "closest"){ const x = num(v); if (x == null) return 0; let best = Infinity;
+    for (const id in teams){ const y = num(ans(id,r,i)); if (y != null) best = Math.min(best, Math.abs(y - Q.n)); }
+    const d = Math.abs(x - Q.n); return d === best ? (d === 0 ? 3 : 2) : 0; }
+  if (R.type === "rare"){ const c = canon(Q, v); if (!c) return 0; let n = 0;
+    for (const id in teams) if (canon(Q, ans(id,r,i)) === c) n++;
+    return n <= 1 ? 3 : n === 2 ? 2 : 1; }
+  if (R.type === "hive"){ const c = hiveKey(Q, v); if (!c) return 0; let n = 0;
+    for (const id in teams) if (hiveKey(Q, ans(id,r,i)) === c) n++;
+    return Math.min(3, n - 1); }
+  const n = norm(v); return Q.ok.some(o => hit(n, o)) ? 1 : 0;
+}
+function pts(t,r,i){ const m = marks[key(t,r)]; if (m && m.o && m.o[i] != null) return +m.o[i] || 0; return auto(t,r,i); }
+function sketchRight(r,k){
+  const m = marks[key(sk.drawer(k), r)]; if (m && m.o && m.o[0] != null) return !!(+m.o[0]);
+  const g = norm(ans(sk.guesser(k), r, 0)); return !!g && sk.prompt(k).ok.some(o => hit(g, o));
+}
+function roundTotal(t,r){
+  if (teams[t] && teams[t].manual){ const m = marks[key(t,r)]; return m ? (+m.t || 0) : 0; }
+  let s = 0;
+  if (type(r) === "sketch"){ S.ord.forEach((_,k) => { if (S.ord.length > 1 && sketchRight(r,k)){ if (sk.drawer(k) === t) s += SKETCH_PTS; if (sk.guesser(k) === t) s += SKETCH_PTS; } }); return s; }
+  ROUNDS[r].qs.forEach((_,i) => s += pts(t,r,i)); return s;
+}
+function answerText(r,i){
+  const R = ROUNDS[r], Q = R.qs[i]; if (R.type !== "hive") return Q.a;
+  const tally = {}; phoneIds().forEach(id => { const c = hiveKey(Q, ans(id,r,i)); if (c) tally[c] = (tally[c] || 0) + 1; });
+  const top = Object.keys(tally).sort((a,b) => tally[b] - tally[a])[0];
+  return top && tally[top] > 1 ? "Most popular in the room: " + top + " (" + tally[top] + " teams)" : "No two teams matched.";
+}
+const doneRounds = () => active().filter(i => (i < S.r || (i === S.r && (S.phase === "scores" || S.phase === "done"))) && !(type(i) === "sketch" && S.ord.length < 2));
+function table(){
+  const done = doneRounds();
+  return Object.keys(teams).map(id => { let tot = 0; const per = done.map(r => { const x = roundTotal(id,r); tot += x; return x; }); return {id, name:teams[id].name || "Team", manual:!!teams[id].manual, per, tot}; })
+    .sort((a,b) => b.tot - a.tot || a.name.localeCompare(b.name));
+}
+function boardEl(editable){
+  const rows = table(), done = doneRounds();
+  if (!rows.length) return h("p", {class:"muted"}, "No teams yet.");
+  const t = h("table", null, h("tr", null, h("th", null, "#"), h("th", null, "Team"), done.map((_,k) => h("th", null, "R" + (k+1))), h("th", null, "Total")));
+  rows.forEach((row,i) => t.append(h("tr", null, h("td", null, i+1), h("td", null, row.name + (row.id === myId && view === "play" ? " (you)" : "")),
+    row.per.map((x,k) => { const r = done[k]; return h("td", null, editable && row.manual && r === S.r
+      ? h("input", {id:"man-" + row.id, type:"number", inputmode:"numeric", value:String(x), "aria-label":"Round score for " + row.name,
+          onchange: e => { const kk = key(row.id,r); marks[kk] = {team:row.id, r, o:{}, t:+e.target.value || 0}; put("marks/" + kk, marks[kk]); render(); }})
+      : x); }),
+    h("td", {class:"tot"}, row.tot))));
+  return t;
+}
+
+/* ---------- Host screen ---------- */
+function setState(p){ Object.assign(S, p); put("game/state", JSON.parse(JSON.stringify(S))); armed = false; render(); }
+const closeAt = secs => S.t ? Date.now() + secs * 1000 : 0;
+function startRound(r){
+  if (r == null) return setState({phase:"done"});
+  if (type(r) === "sketch"){ const ord = phoneIds();
+    if (ord.length < 2) return startRound(active().find(i => i > r)); // needs someone to guess
+    return setState({phase:"play", r, q:0, st:0, ord, seed:Math.floor(Math.random() * SKETCH.length), end:closeAt(Math.max(S.t, DRAW_SECS)), lk:false}); }
+  if (type(r) === "stake") return setState({phase:"play", r, q:0, st:0, end:0, lk:false});
+  setState({phase:"play", r, q:0, st:0, end:closeAt(S.t), lk:false});
+}
+function next(){
+  const last = maxQ(S.r), T = type(S.r), act = active();
+  if (S.phase === "lobby"){ if (act.length) startRound(act[0]); }
+  else if (S.phase === "play"){
+    if (T === "sketch"){
+      if (S.q >= 1 && S.st === 0) setState({st:1, lk:true});
+      else if (S.q < last) setState({q:S.q + 1, st:0, end:closeAt(S.t), lk:false});
+      else setState({phase:"scores"});
+    } else if (T === "stake" && S.st === 0) setState({st:1, end:closeAt(S.t), lk:false});
+    else if (S.q < last) setState({q:S.q + 1, st:0, end:T === "stake" ? 0 : closeAt(S.t), lk:false});
+    else setState({phase:"mark", q:0, lk:true});
+  }
+  else if (S.phase === "mark") S.q < last ? setState({q:S.q+1}) : setState({phase:"scores"});
+  else if (S.phase === "scores") startRound(act.find(i => i > S.r));
+}
+function back(){
+  const last = maxQ(S.r), T = type(S.r);
+  if (S.phase === "play" && S.q > 0) setState({q:S.q-1, st:T === "sketch" && S.q === 1 ? 0 : 1, end:0, lk:true});
+  else if (S.phase === "mark" && S.q > 0) setState({q:S.q-1});
+  else if (S.phase === "mark") setState({phase:"play", q:last, st:1, end:0, lk:true});
+  else if (S.phase === "scores") T === "sketch" ? setState({phase:"play", q:last, st:1, end:0, lk:true}) : setState({phase:"mark", q:last});
+  else if (S.phase === "done") setState({phase:"scores"});
+}
+function setMark(t, i, v){ const k = key(t,S.r), m = marks[k] ? JSON.parse(JSON.stringify(marks[k])) : {team:t, r:S.r, o:{}}; m.o = m.o || {}; m.o[i] = v; marks[k] = m; put("marks/" + k, m); render(); }
+function cycle(t){
+  const T = type(S.r), cur = pts(t,S.r,S.q), st = stakeOf(t,S.r,S.q);
+  const steps = T === "closest" ? [0,2,3] : T === "rare" || T === "hive" ? [0,1,2,3] : T === "stake" ? [st,-st,0] : [0,1];
+  setMark(t, S.q, steps[(steps.indexOf(cur) + 1) % steps.length]);
+}
+function addPaperTeam(){
+  const inp = $("papername"), name = inp.value.trim(); if (!name) return;
+  const id = "p" + Math.random().toString(36).slice(2,10); teams[id] = {name, manual:true}; put("teams/" + id, teams[id]); inp.value = ""; render();
+}
+function removeTeam(id){ delete teams[id]; put("teams/" + id, null); render(); }
+function clearAll(){
+  if (!armed){ armed = true; render(); return; }
+  for (const k in answers) put("answers/" + k, null); for (const k in marks) put("marks/" + k, null);
+  fetch(API + "?path=like.draw/*", {method:"DELETE", headers:HDR}).catch(() => {});
+  answers = {}; marks = {}; draws = {}; setState({phase:"lobby", r:0, q:0, st:0, end:0, lk:false, ord:[], seed:0});
+}
+function qBlock(R, Q, reveal){
+  const out = [h("div", {class:"bigq" + (R.emoji ? " emoji" : "")}, Q.q)];
+  if (Q.opts) out.push(h("div", {class:"opts"}, Q.opts.map((o,i) => h("div", {class:"opt" + (reveal && LETTERS[i] === Q.ok ? " hit" : "")}, h("b", null, LETTERS[i]), h("span", null, o)))));
+  return out;
+}
+function clockText(el){
+  if (!el) return; const up = timeUp(), s = secsLeft();
+  el.textContent = up ? "Time's up" : s + "s"; el.classList.toggle("low", up || s <= 5);
+}
+const signed = p => (p > 0 ? "+" : "") + p;
+function renderHost(){
+  const box = $("host-main"), act = document.activeElement;
+  if (act && box.contains(act) && act.tagName === "INPUT" && act.type !== "checkbox" && act.value) return; // don't rebuild under a field being typed in
+  const kids = [], R = ROUNDS[S.r], T = R.type, Q = R.qs[S.q], ids = Object.keys(teams), phones = phoneIds(), on = active();
+  const label = "Round " + (pos(S.r) + 1) + " of " + on.length + " · " + R.name;
+  const clock = clockOn() ? h("div", {class:"clock", id:"clock"}) : null; clockText(clock);
+  const addTime = S.t && clockOn() ? h("button", {type:"button", onclick:() => setState({end:Math.max(Date.now(), S.lk ? 0 : S.end) + 15000, lk:false})}, "Add 15 seconds") : null;
+  const ctl = (nextLabel, canBack) => h("div", {class:"ctl"}, h("div", {class:"grp"}, h("button", {type:"button", onclick:back, disabled:!canBack}, "Back"), addTime), h("button", {class:"primary", type:"button", onclick:next}, nextLabel));
+  if (S.phase === "lobby"){
+    const left = h("div", null);
+    if (PAGE_URL){ const q = h("div", {id:"qr"}); try { const c = qrcode(0,"M"); c.addData(PAGE_URL + "#play"); c.make(); q.innerHTML = c.createSvgTag({cellSize:6, margin:2, scalable:true}); } catch(e){ q.textContent = ""; }
+      left.append(h("p", {class:"festive"}, "Scan to join"), q, h("p", {class:"note"}, "Point your phone camera at the code. No app or sign-in needed.")); }
+    const right = h("div", null,
+      h("p", {class:"eyebrow"}, ids.length + (ids.length === 1 ? " team" : " teams") + " in the room"),
+      h("div", {class:"chips"}, ids.map(id => h("div", {class:"chip in"}, h("span", {class:"n"}, teams[id].name, h("button", {class:"x", type:"button", "aria-label":"Remove " + teams[id].name, onclick:() => removeTeam(id)}, "×")), h("span", {class:"a"}, teams[id].manual ? "on paper" : "on a phone")))),
+      h("form", {class:"row", onsubmit:e => { e.preventDefault(); addPaperTeam(); }}, h("input", {id:"papername", maxlength:"30", placeholder:"Add a team playing on paper", "aria-label":"Paper team name"}), h("button", {type:"submit"}, "Add")),
+      h("p", {class:"eyebrow sub"}, "Time per question"),
+      h("div", {class:"seg"}, TIMES.map(t => h("button", {type:"button", "aria-pressed":String(S.t === t), onclick:() => setState({t})}, t ? t + " seconds" : "No timer"))),
+      h("p", {class:"note"}, S.t ? "Each question locks on the phones when its time runs out." : "Answers stay open until you lock the round."),
+      h("details", {class:"pickr", open:roundsOpen, ontoggle:e => { roundsOpen = e.target.open; }},
+        h("summary", null, on.length + " rounds · about " + Math.round(on.length * 6 * ((S.t || 40) + 35) / 60 / 5) * 5 + " minutes · choose rounds"),
+        h("ul", {class:"rounds"}, ROUNDS.map((r,i) => h("li", null, h("label", null,
+          h("input", {type:"checkbox", id:"on-" + i, checked:!S.off[i], onchange:e => { const off = Object.assign({}, S.off); if (e.target.checked) delete off[i]; else off[i] = true; setState({off}); }}),
+          h("span", null, h("b", null, r.name), " ", h("span", {class:"muted"}, r.blurb))))))));
+    kids.push(h("div", {class:"stage"}, h("div", {class:"lobby"}, left, right)),
+      h("div", {class:"ctl"}, h("button", {type:"button", onclick:clearAll}, armed ? "Tap again to wipe every answer and score" : "Clear answers and scores"), h("button", {class:"primary", type:"button", onclick:next, disabled:!on.length}, "Start the quiz")));
+  } else if (S.phase === "play" && T === "sketch"){
+    const n = S.ord.length;
+    if (S.q === 0){
+      kids.push(h("div", {class:"stage"}, h("div", {class:"head"}, h("p", {class:"eyebrow"}, label), clock), h("div", {class:"bigq"}, "Everybody draw"), h("p", {class:"note"}, R.blurb + " Your secret prompt is on your phone. No letters or numbers."),
+        h("div", {class:"chips"}, S.ord.map(id => { const d = draws[key(id,S.r)], has = d && Array.isArray(d.s) && d.s.length; return h("div", {class:"chip" + (has ? " in" : "")}, h("span", {class:"n"}, tname(id)), h("span", {class:"a"}, has ? "drawing…" : "thinking…")); }))));
+      kids.push(ctl("Pens down: start guessing", false));
+    } else {
+      const k = S.q - 1, d = sk.drawer(k), g = sk.guesser(k), dr = draws[key(d,S.r)], shown = S.st === 1, right = shown && sketchRight(S.r,k), guess = ans(g,S.r,0);
+      kids.push(h("div", {class:"stage"}, h("div", {class:"head"}, h("p", {class:"eyebrow"}, label + " · Drawing " + (k+1) + " of " + n), clock),
+        h("div", {class:"split"}, drawing(dr && dr.s), h("div", null,
+          h("p", {class:"note"}, "Drawn by " + tname(d) + ". Everyone else, keep quiet."),
+          h("div", {class:"bigq"}, shown ? sk.prompt(k).p : tname(g) + ", what is it?"),
+          shown ? h("button", {class:"chip " + (right ? "win" : "lose"), type:"button", title:"Change this mark", onclick:() => setMark(d, 0, right ? 0 : 1)}, h("span", {class:"p"}, right ? "+" + SKETCH_PTS + " each" : "0"), h("span", {class:"n"}, tname(g) + " guessed"), h("span", {class:"a"}, guess || "nothing"))
+                : h("div", {class:"chip" + (guess ? " in" : "")}, h("span", {class:"n"}, tname(g)), h("span", {class:"a"}, guess ? "answered" : "thinking…")),
+          shown ? h("p", {class:"note", style:"margin-top:14px"}, "Tap the guess to overrule the mark.") : null))));
+      kids.push(ctl(!shown ? "Reveal" : S.q < n ? "Next drawing" : "Show scores", true));
+    }
+  } else if (S.phase === "play"){
+    const staking = T === "stake" && S.st === 0;
+    kids.push(h("div", {class:"stage"}, h("div", {class:"head"}, h("p", {class:"eyebrow"}, label + " · Question " + (S.q+1) + " of " + R.qs.length), clock),
+      S.q === 0 && S.st === 0 ? h("p", {class:"note"}, R.blurb) : null,
+      staking ? [h("div", {class:"bigq"}, "Topic: " + Q.topic), h("p", {class:"note"}, Q.clue + " Stake 1 to 5 points on your phone now.")] : qBlock(R, Q, false),
+      h("div", {class:"chips"}, phones.map(id => { const d = answers[key(id,S.r)], staked = d && d.s && d.s[S.q] != null, done = staking ? staked : ans(id,S.r,S.q) !== "";
+        return h("div", {class:"chip" + (done ? " in" : "")}, h("span", {class:"n"}, tname(id)), h("span", {class:"a"}, staking ? (staked ? "staked" : "deciding…") : (T === "stake" ? "staked " + stakeOf(id,S.r,S.q) + " · " : "") + (done ? "answered" : "thinking…"))); }))));
+    kids.push(ctl(staking ? "Stakes in: show the question" : S.q < R.qs.length - 1 ? (T === "stake" ? "Next topic" : "Next question") : "Lock answers and mark", S.q > 0));
+  } else if (S.phase === "mark"){
+    kids.push(h("div", {class:"stage"}, h("p", {class:"eyebrow"}, label + " · Answer " + (S.q+1) + " of " + R.qs.length), qBlock(R, Q, true), h("div", {class:"answer"}, answerText(S.r,S.q)),
+      h("div", {class:"chips"}, phones.map(id => { const p = pts(id,S.r,S.q); return h("button", {class:"chip" + (p > 0 ? " win" : p < 0 ? " lose" : ""), type:"button", title:"Change this mark", onclick:() => cycle(id)}, h("span", {class:"p"}, T === "stake" ? signed(p) : p), h("span", {class:"n"}, tname(id)), h("span", {class:"a"}, ans(id,S.r,S.q) || "no answer")); })),
+      phones.length ? h("p", {class:"note", style:"margin-top:14px"}, "Marked automatically. Tap a team to overrule.") : null));
+    kids.push(ctl(S.q < R.qs.length - 1 ? "Next answer" : "Show scores", true));
+  } else {
+    const done = S.phase === "done", top = table()[0], nxt = on.find(i => i > S.r);
+    kids.push(h("div", {class:"stage"}, h("p", {class:"eyebrow"}, done ? "Final result" : "After round " + (pos(S.r)+1) + " of " + on.length),
+      done && top ? h("div", {class:"bigq", style:"font-family:var(--festive);color:var(--brass)"}, top.name + " win with " + top.tot + (top.tot === 1 ? " point" : " points")) : null, h("div", {class:"scroll"}, boardEl(!done)),
+      !done && ids.some(id => teams[id].manual) ? h("p", {class:"note", style:"margin-top:14px"}, "Type in this round's score for teams playing on paper.") : null));
+    kids.push(h("div", {class:"ctl"}, h("button", {type:"button", onclick:back}, "Back"), done ? h("button", {type:"button", onclick:() => setState({phase:"lobby", r:0, q:0, st:0, end:0, lk:false})}, "Back to the lobby") : h("button", {class:"primary", type:"button", onclick:next}, nxt != null ? "Next round: " + ROUNDS[nxt].name : "Final result")));
+  }
+  box.replaceChildren(...kids);
+}
+addEventListener("keydown", e => { if (view !== "host" || /INPUT|BUTTON/.test(e.target.tagName)) return; if (e.key === "ArrowRight") next(); if (e.key === "ArrowLeft") back(); });
+addEventListener("focusout", () => setTimeout(() => { if (view === "host") renderHost(); }, 0));
+
+/* ---------- Phone view: the answer sheet ---------- */
+let sheetR = -1, saveTimer = null, wasUp = false;
+const joined = () => !!(myId && (teams[myId] || myName));
+function saveMine(r){ ls.set("xq-ans", JSON.stringify(myAns)); ls.set("xq-stk", JSON.stringify(myStk)); if (!myId) return;
+  const k = key(myId,r); answers[k] = {team:myId, r, a:Object.assign({}, myAns[r] || {}), s:Object.assign({}, myStk[r] || {})}; put("answers/" + k, answers[k]); }
+function setAns(r,i,v){ (myAns[r] = myAns[r] || {})[i] = v; ls.set("xq-ans", JSON.stringify(myAns)); clearTimeout(saveTimer); saveTimer = setTimeout(() => saveMine(r), 400); }
+function buildSheet(r){
+  sheetR = r; const R = ROUNDS[r], saved = answers[key(myId,r)] || {};
+  const mine = myAns[r] = Object.assign({}, saved.a || {}, myAns[r] || {}), stk = myStk[r] = Object.assign({}, saved.s || {}, myStk[r] || {});
+  $("items").replaceChildren(...R.qs.map((Q,i) => {
+    const it = h("div", {class:"item", id:"item-" + i});
+    if (R.type === "choice"){
+      it.append(h("div", {class:"ql"}, h("span", {class:"num"}, i+1), Q.q));
+      Q.opts.forEach((o,j) => it.append(h("button", {class:"pick", type:"button", id:"a-" + i + "-" + j, "aria-pressed": String(mine[i] === LETTERS[j]),
+        onclick:() => { setAns(r,i,LETTERS[j]); Q.opts.forEach((_,k) => $("a-" + i + "-" + k).setAttribute("aria-pressed", String(k === j))); }}, h("b", null, LETTERS[j] + "  "), o)));
+    } else {
+      if (R.type === "stake") it.append(h("div", {class:"ql"}, h("span", {class:"num"}, i+1), h("b", null, Q.topic + ". "), h("span", {class:"muted"}, Q.clue)),
+        h("div", {class:"stakes"}, h("span", {class:"muted"}, "Stake"), [1,2,3,4,5].map(n => h("button", {class:"stk", type:"button", id:"s-" + i + "-" + n, "aria-pressed":String(+stk[i] === n),
+          onclick:() => { stk[i] = n; saveMine(r); [1,2,3,4,5].forEach(m => $("s-" + i + "-" + m).setAttribute("aria-pressed", String(m === n))); }}, n))));
+      it.append(h("label", {for:"a-" + i, id:"qt-" + i}, R.type === "stake" ? null : h("span", {class:"num"}, i+1), h("span", {class:R.emoji ? "big" : ""}, Q.q)),
+        h("input", {id:"a-" + i, class:"ansf", autocomplete:"off", autocapitalize:"off", inputmode:R.type === "closest" ? "decimal" : null, placeholder:R.type === "closest" ? "Your guess (a number)" : "Your answer", value:mine[i] == null ? "" : String(mine[i]),
+          oninput:e => setAns(r,i,e.target.value), onblur:() => { clearTimeout(saveTimer); saveMine(r); }}));
+    }
+    it.append(h("div", {class:"res", id:"res-" + i, hidden:true}));
+    return it;
+  }));
+}
+function renderSheet(){
+  const r = S.r, R = ROUNDS[r], T = R.type; if (sheetR !== r) buildSheet(r);
+  const open = S.phase === "play", upto = S.q, timed = open && clockOn(), up = timed && timeUp();
+  $("sheet-eyebrow").textContent = "Round " + (pos(r)+1) + " of " + active().length; $("sheet-h").textContent = R.name;
+  $("sheet-p").textContent = open ? R.blurb : "Answers are locked. Marks appear as the host goes through them.";
+  $("pclock").hidden = !timed; if (timed) clockText($("pclock"));
+  R.qs.forEach((Q,i) => {
+    const it = $("item-" + i), staking = T === "stake" && open && i === upto && S.st === 0;
+    const shut = !open || staking || (S.t > 0 && (i < upto || up));
+    it.hidden = open && i > upto; it.classList.toggle("shut", shut && open && !staking);
+    it.querySelectorAll(".ansf,.pick").forEach(el => el.disabled = shut);
+    if (T === "stake"){ it.querySelectorAll(".stk").forEach(el => el.disabled = !staking); $("qt-" + i).hidden = staking; $("a-" + i).hidden = staking; }
+    const res = $("res-" + i), show = !open && i <= upto; res.hidden = !show;
+    if (show){ const p = pts(myId,r,i); res.className = "res" + (p > 0 ? "" : " no"); res.textContent = answerText(r,i) + " · " + (T === "stake" ? signed(p) : p) + (Math.abs(p) === 1 ? " point" : " points"); }
+  });
+  const left = open ? R.qs.length - 1 - upto : 0; $("more").textContent = left > 0 ? left + (left === 1 ? " more question" : " more questions") + " to come." : "";
+}
+
+/* ---------- Phone view: the sketch round ---------- */
+let strokes = [], live = null, padKey = "", drawTimer = null;
+const pad = $("pad"), ctx = pad.getContext("2d");
+const canDraw = () => S.phase === "play" && type(S.r) === "sketch" && S.q === 0 && !timeUp() && S.ord.includes(myId);
+const nPoints = () => strokes.reduce((n,s) => n + s.length, 0) / 2;
+function paint(){
+  ctx.fillStyle = "#f3efe3"; ctx.fillRect(0,0,600,600); ctx.strokeStyle = "#0e231d"; ctx.lineWidth = 6; ctx.lineCap = ctx.lineJoin = "round";
+  strokes.forEach(s => { ctx.beginPath(); ctx.moveTo(s[0] * .6, s[1] * .6); for (let i = 2; i + 1 < s.length; i += 2) ctx.lineTo(s[i] * .6, s[i+1] * .6); if (s.length === 2) ctx.lineTo(s[0] * .6 + .1, s[1] * .6); ctx.stroke(); });
+}
+function saveDrawing(now){ clearTimeout(drawTimer); const send = () => put("draw/" + key(myId, S.r), {s:strokes}); if (now) send(); else drawTimer = setTimeout(send, 600); }
+function padXY(e){ const b = pad.getBoundingClientRect(); return [Math.max(0, Math.min(1000, Math.round((e.clientX - b.left) / b.width * 1000))), Math.max(0, Math.min(1000, Math.round((e.clientY - b.top) / b.height * 1000)))]; }
+pad.addEventListener("pointerdown", e => { if (!canDraw() || nPoints() > 2400) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch(x){} live = padXY(e); strokes.push(live); paint(); });
+pad.addEventListener("pointermove", e => { if (!live) return; const p = padXY(e), n = live.length; if (Math.hypot(p[0] - live[n-2], p[1] - live[n-1]) < 7 || nPoints() > 2500) return; live.push(p[0], p[1]); paint(); });
+["pointerup","pointercancel"].forEach(ev => pad.addEventListener(ev, () => { if (!live) return; live = null; saveDrawing(false); }));
+$("sk-undo").addEventListener("click", () => { if (!canDraw()) return; strokes.pop(); paint(); saveDrawing(false); });
+$("sk-clear").addEventListener("click", () => { if (!canDraw()) return; strokes = []; paint(); saveDrawing(false); });
+$("a-guess").addEventListener("input", e => setAns(S.r, 0, e.target.value));
+$("a-guess").addEventListener("blur", () => { clearTimeout(saveTimer); saveMine(S.r); });
+async function loadMyDrawing(r){ // after a reload mid-round, pick the drawing back up
+  try { const res = await fetch(API + "?select=data&path=eq." + encodeURIComponent("draw/" + key(myId, r)), {headers:HDR}); const rows = await res.json();
+    if (!strokes.length && rows[0] && rows[0].data && Array.isArray(rows[0].data.s)){ strokes = rows[0].data.s.filter(Array.isArray); paint(); } } catch(e){}
+}
+function renderSketch(){
+  const r = S.r, n = S.ord.length, me = S.ord.indexOf(myId), pk = r + ":" + S.seed + ":" + S.ord.join(",");
+  if (padKey !== pk){ padKey = pk; strokes = []; live = null; paint(); $("a-guess").value = (myAns[r] && myAns[r][0]) || ""; if (me >= 0) loadMyDrawing(r); }
+  const timed = clockOn(), up = timeUp(); $("sclock").hidden = !timed; if (timed) clockText($("sclock"));
+  $("sk-eyebrow").textContent = "Round " + (pos(r)+1) + " of " + active().length + " · " + ROUNDS[r].name;
+  let head = "", text = "", prompt = "", showPad = false, showGuess = false, res = "";
+  if (me < 0){ head = "Watch the big screen"; text = "This round started before you joined, so you sit this one out."; }
+  else if (S.q === 0){ head = up ? "Pens down" : "Draw this"; prompt = sk.prompt(me).p; showPad = true;
+    text = "Keep it secret. No letters or numbers. " + tname(sk.guesser(me)) + " will have to guess it, and you both score if they do."; }
+  else { const k = S.q - 1, d = sk.drawer(k), g = sk.guesser(k), shown = S.st === 1;
+    if (g === myId){ head = "Your turn to guess"; text = "Look at the big screen. It was drawn by " + tname(d) + "."; showGuess = true; }
+    else if (d === myId){ head = "That one is yours"; text = "Say nothing while " + tname(g) + " guess."; }
+    else { head = "Watch the big screen"; text = tname(g) + " are guessing a drawing by " + tname(d) + "."; }
+    if (shown) res = "It was: " + sk.prompt(k).p + ". " + (sketchRight(r,k) ? SKETCH_PTS + " points each for " + tname(d) + " and " + tname(g) + "." : "No points this time."); }
+  $("sk-h").textContent = head; $("sk-p").textContent = text; $("sk-prompt").hidden = !prompt; $("sk-prompt").textContent = prompt;
+  $("sk-draw").hidden = !showPad; pad.classList.toggle("shut", showPad && !canDraw()); $("sk-undo").disabled = $("sk-clear").disabled = !canDraw();
+  $("sk-guess").hidden = !showGuess; $("a-guess").disabled = !(showGuess && S.st === 0 && !(S.t > 0 && up));
+  $("sk-res").hidden = !res; $("sk-res").textContent = res;
+}
+
+function renderPlay(){
+  const noSave = cantSave || (!online && fails > 3);
+  $("cant").hidden = !noSave;
+  if (noSave) $("cant").textContent = "This phone can't reach the quiz right now. Check your wifi or signal. Your answers are kept on this phone and will send when it reconnects.";
+  const j = joined(), ready = j && gotState, phase = S.phase, T = type(S.r);
+  const showSketch = ready && phase === "play" && T === "sketch", showSheet = ready && !showSketch && (phase === "play" || phase === "mark"), showBoard = ready && (phase === "scores" || phase === "done");
+  $("join").hidden = j; $("wait").hidden = !(j && (!gotState || phase === "lobby")); $("sheet").hidden = !showSheet; $("sketch").hidden = !showSketch; $("board").hidden = !showBoard;
+  if (j && !gotState){ $("wait-h").textContent = "Connecting…"; $("wait-p").textContent = ""; }
+  else if (j && phase === "lobby"){ $("wait-h").textContent = "You're in, " + ((teams[myId] || {}).name || myName) + "."; $("wait-p").textContent = "Watch the big screen. The first round will appear here when the host starts."; }
+  wasUp = timeUp();
+  if (showSheet) renderSheet();
+  if (showSketch) renderSketch();
+  if (showBoard){ $("board-h").textContent = phase === "done" ? "Final result" : "Scores after round " + (pos(S.r)+1); $("board-t").replaceChildren(boardEl(false)); }
+}
+$("joinform").addEventListener("submit", e => {
+  e.preventDefault(); const name = $("teamname").value.trim(); if (!name) { $("teamname").focus(); return; }
+  if (!myId) myId = "t" + Math.random().toString(36).slice(2,12);
+  myName = name; ls.set("xq-id", myId); ls.set("xq-name", name); teams[myId] = {name}; put("teams/" + myId, {name}); render();
+});
+
+/* ---------- The clock ---------- */
+setInterval(() => {
+  if (S.phase !== "play") return;
+  if (view === "host"){ if (!clockOn()) return; clockText($("clock")); if (!S.lk && Date.now() >= S.end) setState({lk:true}); }
+  else if (gotState){ if (timeUp() !== wasUp){ if (wasUp === false && type(S.r) === "sketch" && S.q === 0 && S.ord.includes(myId)){ live = null; saveDrawing(true); } renderPlay(); }
+    else if (clockOn()) clockText(type(S.r) === "sketch" ? $("sclock") : $("pclock")); }
+}, 250);
+
+/* ---------- Decorations: fairy lights, snow that settles on the host screen, and something different falling in each round ---------- */
+const FX = {"Spot the lie":["?","?","!"], "Scrambled":["X","M","A","S","Q","Z"], "Plots told badly":["🎬","🍿"], "Hive mind":["🐝"], "Sketch it":["✏️","🖍️"], "The rarer the better":["💎","⭐"],
+  "What comes next?":["🔔"], "Real or invented?":["📍","🗺️"], "Finish the cracker joke":["🎉","🥳"], "Closest wins":["🎯"], "Stake your points":["🪙"], "Say what you see":["👀"]};
+const fx = (() => {
+  const cv = $("fx"), c = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const COLS = ["#e0564c","#e6b655","#7fd6a0","#6fb7ff","#f3efe3"], BIN = 8;
+  let W = 0, H = 0, flakes = [], bits = [], pile = [], themeKey = "", glyphs = [], confetti = 0;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const flake = any => ({x:Math.random() * W, y:any ? Math.random() * H : -5, r:1 + Math.random() * 2.4, vy:.5 + Math.random() * 1.1, ph:Math.random() * 6.3});
+  const bit = any => ({x:Math.random() * W, y:any ? Math.random() * H : -40, vy:.6 + Math.random() * 1.3, rot:Math.random() * 6.3, vr:(Math.random() - .5) * .05, s:22 + Math.random() * 16, ph:Math.random() * 6.3,
+    g:confetti && (!glyphs.length || Math.random() < .85) ? null : pick(glyphs), col:pick(COLS)});
+  function lights(){ $("lights").replaceChildren(...Array.from({length:Math.ceil(W / 44)}, (_,i) => h("i", {style:"--c:" + COLS[i % 4] + ";animation-delay:" + (i % 5 * .37).toFixed(2) + "s"}))); }
+  function size(){
+    const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; c.setTransform(d,0,0,d,0,0);
+    pile = new Array(Math.ceil(W / BIN) + 2).fill(0); flakes = Array.from({length:Math.min(130, Math.round(W / 11))}, () => flake(true)); lights(); themeKey = ""; theme();
+  }
+  function theme(){ // called on every render: only does anything when the round or stage of the evening changes
+    const inRound = S.phase === "play" || S.phase === "mark", k = (inRound ? "r" + S.r : S.phase) + view;
+    if (k === themeKey) return; themeKey = k;
+    glyphs = inRound ? (FX[ROUNDS[S.r].name] || []) : []; confetti = S.phase === "done" ? 90 : S.phase === "scores" ? 30 : 0;
+    const n = view === "host" ? (confetti || (glyphs.length ? Math.max(4, Math.round(W / 130)) : 0)) : (confetti ? 14 : glyphs.length ? 3 : 0);
+    bits = Array.from({length:n}, () => bit(true)); if (inRound) pile.fill(0); // fresh snow for each round
+  }
+  function frame(t){
+    requestAnimationFrame(frame); if (document.hidden) return;
+    const host = view === "host", cap = host ? Math.min(64, H * .08) : 0;
+    c.clearRect(0,0,W,H); c.fillStyle = "rgba(243,239,227,.85)";
+    for (const f of flakes){
+      f.y += f.vy; f.x += Math.sin(f.ph + t / 900) * .35;
+      const b = Math.max(0, Math.min(pile.length - 1, Math.round(f.x / BIN)));
+      if (f.y >= H - pile[b]){ if (pile[b] < cap){ pile[b] += f.r * .5; if (b > 0) pile[b-1] += f.r * .25; if (b < pile.length - 1) pile[b+1] += f.r * .25; } Object.assign(f, flake(false)); continue; }
+      c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.3); c.fill();
+    }
+    if (host){
+      for (let i = 0; i < pile.length - 1; i++){ const d = pile[i] - pile[i+1]; if (d > 1.5){ pile[i] -= .4; pile[i+1] += .4; } else if (d < -1.5){ pile[i] += .4; pile[i+1] -= .4; } }
+      c.fillStyle = "rgba(243,239,227,.95)"; c.beginPath(); c.moveTo(0, H); for (let i = 0; i < pile.length; i++) c.lineTo(i * BIN, H - pile[i]); c.lineTo(W, H); c.fill();
+    }
+    c.textAlign = "center"; c.textBaseline = "middle";
+    for (const p of bits){
+      p.y += p.vy; p.x += Math.sin(p.ph + t / 700) * .6; p.rot += p.vr; if (p.y > H + 40) Object.assign(p, bit(false));
+      c.save(); c.translate(p.x, p.y); c.rotate(p.g ? Math.sin(p.rot) * .4 : p.rot);
+      if (p.g){ c.globalAlpha = host ? .9 : .5; c.font = "800 " + p.s + "px 'Bricolage Grotesque',sans-serif"; c.fillStyle = "#e6b655"; c.fillText(p.g, 0, 0); }
+      else { c.fillStyle = p.col; c.fillRect(-6, -3, 12, 6); }
+      c.restore();
+    }
+  }
+  addEventListener("resize", size); size(); if (!still) requestAnimationFrame(frame);
+  return {theme};
+})();
+
+/* ---------- Shell ---------- */
+function render(){
+  $("host").hidden = view !== "host"; $("play").hidden = view !== "play";
+  $("switch").textContent = view === "host" ? "Phone view" : "Host screen";
+  $("switch").hidden = view === "play" && location.hash === "#play";
+  $("status").textContent = online ? (cantSave ? "Can't save: retrying" : "Live") : (fails > 3 ? "Not connected" : "Connecting…");
+  if (view === "host") renderHost(); else renderPlay();
+  fx.theme();
+}
+function pickView(){ view = location.hash === "#host" ? "host" : location.hash === "#play" ? "play" : (innerWidth >= 760 ? "host" : "play"); }
+$("switch").addEventListener("click", () => { view = view === "host" ? "play" : "host"; sheetR = -1; render(); });
+addEventListener("hashchange", () => { pickView(); render(); });
+
+/* ---------- Keeping every screen in step: read the whole (small) table about once a second ---------- */
+let lastSig = "", drawSig = "";
+function apply(rows, started){
+  // A document this device is still writing, or wrote after this read began, keeps its local value.
+  const mine = p => busy[p] || (p in pending) || (wrote[p] || 0) >= started;
+  const fresh = {game:{}, teams:{}, answers:{}, marks:{}};
+  rows.forEach(row => { const parts = String(row.path).split("/"); if (fresh[parts[0]] && row.data && typeof row.data === "object") fresh[parts[0]][parts[1]] = row.data; });
+  [["teams",teams],["answers",answers],["marks",marks]].forEach(([name, store]) => {
+    const out = {};
+    for (const id in fresh[name]) if (!mine(name + "/" + id)) out[id] = fresh[name][id];
+    for (const id in store) if (mine(name + "/" + id)) out[id] = store[id];
+    for (const k in store) delete store[k]; Object.assign(store, out);
+  });
+  const d = fresh.game.state;
+  if (d && !mine("game/state")){ const r = Math.max(0, Math.min(+d.r || 0, ROUNDS.length - 1)), ord = Array.isArray(d.ord) ? d.ord.map(String) : [];
+    const top = ROUNDS[r].type === "sketch" ? ord.length : ROUNDS[r].qs.length - 1;
+    S = {phase:d.phase || "lobby", r, q:Math.max(0, Math.min(+d.q || 0, top)), st:+d.st ? 1 : 0, t:d.t == null ? 30 : +d.t || 0, end:+d.end || 0, lk:!!d.lk, off:Object.assign({}, d.off || {}), ord, seed:Math.abs(Math.floor(+d.seed || 0))}; }
+  const first = !gotState; gotState = true;
+  if (first && myId && myName && !teams[myId]){ teams[myId] = {name:myName}; put("teams/" + myId, {name:myName}); } // rejoin after a reset
+  const sig = JSON.stringify([S, teams, answers, marks, online, cantSave]);
+  if (sig !== lastSig){ lastSig = sig; render(); }
+}
+async function poll(){
+  const started = Date.now();
+  try {
+    const res = await fetch(API + "?select=path,data&path=not.like.draw/*", {headers:HDR, cache:"no-store"});
+    if (!res.ok) throw new Error("read failed");
+    const rows = await res.json(); online = true; fails = 0; apply(rows, started);
+  } catch(e){ fails++; if (fails > 3) online = false; render(); }
+  setTimeout(poll, document.hidden ? 4000 : S.phase === "play" ? 1000 : 1500);
+}
+async function pollDrawings(){ // only the host screen shows drawings, and only during the sketch round
+  if (view === "host" && S.phase === "play" && type(S.r) === "sketch"){
+    try { const res = await fetch(API + "?select=path,data&path=like.draw/*", {headers:HDR, cache:"no-store"});
+      if (res.ok){ const rows = await res.json(), out = {}; rows.forEach(row => { out[String(row.path).split("/")[1]] = row.data; });
+        const sig = JSON.stringify(out); if (sig !== drawSig){ drawSig = sig; draws = out; renderHost(); } } } catch(e){}
+  }
+  setTimeout(pollDrawings, 1500);
+}
+paint(); pickView(); render(); poll(); pollDrawings();
+</script>
+</body>
+</html>
