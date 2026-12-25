@@ -118,6 +118,8 @@ td input{width:4.5em;text-align:right;padding:.3em .4em}
   <h1>Christmas quiz</h1>
   <div class="right">
     <span id="status" class="muted">Connecting…</span>
+    <button id="endquiz" type="button" hidden>End quiz</button>
+    <button id="gohome" type="button" hidden>Home screen</button>
     <button id="switch" type="button">Phone view</button>
   </div>
 </header>
@@ -177,12 +179,12 @@ const PAGE_URL = /^https?:/.test(location.protocol) ? location.origin + location
    stake    teams see the topic, stake 1 to 5 points, then answer: right wins the stake, wrong loses it */
 const ROUNDS = [
  {name:"Say what you see", type:"text", blurb:"Each set of pictures spells out a Christmas song or film. One point each.", emoji:true, qs:[
-  {q:"🤫 🌃", a:"Silent Night", ok:["silent night"]},
-  {q:"🔔 🔔 🪨", a:"Jingle Bell Rock", ok:["jingle bell rock","jingle bells rock"]},
-  {q:"🎅 👶", a:"Santa Baby", ok:["santa baby"]},
-  {q:"3️⃣ 👑", a:"We Three Kings", ok:["we three kings","three kings"]},
-  {q:"🚗 🏠 🎄", a:"Driving Home for Christmas", ok:["driving home for christmas","driving home for xmas"]},
-  {q:"😱 🌙 ⬅️ 🎄", a:"The Nightmare Before Christmas", ok:["nightmare before christmas","nightmare before xmas"]}
+  {q:"⏮️ 🎄", a:"Last Christmas", ok:["last christmas","last xmas"]},
+  {q:"🧚 🗽", a:"Fairytale of New York", ok:["fairytale of new york","fairy tale of new york","fairytale in new york"]},
+  {q:"🐻‍❄️ 🚂", a:"The Polar Express", ok:["polar express"]},
+  {q:"🚶 ☁️", a:"Walking in the Air", ok:["walking in the air"]},
+  {q:"✨ 3️⃣4️⃣ 🛣️", a:"Miracle on 34th Street", ok:["miracle on 34th street","miracle on 34th","miracle on thirty fourth"]},
+  {q:"🛑 🐎", a:"Stop the Cavalry", ok:["stop the cavalry","stop the calvary"]}
  ]},
  {name:"Spot the lie", type:"choice", blurb:"Three statements. Two are true. Pick the one that is false. One point each.", qs:[
   {q:"Which of these is false?", opts:["“Jingle Bells” was the first song broadcast from space.","Rudolph is one of the reindeer named in the 1823 poem “A Visit from St Nicholas”.","Tinsel was originally made from real silver."], ok:"B", a:"B is the lie. Rudolph was invented in 1939 for a department store giveaway."},
@@ -283,7 +285,7 @@ const LETTERS = ["A","B","C","D"], TIMES = [0,20,30,45,60], DRAW_SECS = 75, SKET
 /* ---------- State ---------- */
 // t = seconds per question (0 = no timer), end = when the current question closes, lk = closed by the host screen, off = rounds left out,
 // st = step inside a question (stake: 0 staking, 1 answering; sketch: 0 guessing, 1 revealed), ord + seed = who draws what in the sketch round
-let S = {phase:"lobby", r:0, q:0, st:0, t:30, end:0, lk:false, off:{}, ord:[], seed:0};
+let S = {phase:"lobby", r:0, q:0, st:0, t:30, end:0, lk:false, off:{}, ord:[], seed:0, game:""};
 let teams = {}, answers = {}, marks = {}, draws = {};
 let gotState = false, online = false, fails = 0, cantSave = false;
 let view = "play", armed = false, roundsOpen = false;
@@ -407,6 +409,10 @@ function boardEl(editable){
 /* ---------- Host screen ---------- */
 function setState(p){ Object.assign(S, p); put("game/state", JSON.parse(JSON.stringify(S))); armed = false; render(); }
 const closeAt = secs => S.t ? Date.now() + secs * 1000 : 0;
+function newGame(){ // a fresh quiz: wipe the last one's answers, marks and drawings; phones notice the new id and clear their own copies
+  ["answers","marks","draw"].forEach(c => fetch(API + "?path=like." + c + "/*", {method:"DELETE", headers:HDR}).catch(() => {}));
+  answers = {}; marks = {}; draws = {}; S.game = Math.random().toString(36).slice(2,10); S.ord = []; S.seed = 0;
+}
 function startRound(r){
   if (r == null) return setState({phase:"done"});
   if (type(r) === "sketch"){ const ord = phoneIds();
@@ -417,7 +423,7 @@ function startRound(r){
 }
 function next(){
   const last = maxQ(S.r), T = type(S.r), act = active();
-  if (S.phase === "lobby"){ if (act.length) startRound(act[0]); }
+  if (S.phase === "lobby"){ if (act.length){ newGame(); startRound(act[0]); } }
   else if (S.phase === "play"){
     if (T === "sketch"){
       if (S.q >= 1 && S.st === 0) setState({st:1, lk:true});
@@ -449,12 +455,6 @@ function addPaperTeam(){
   const id = "p" + Math.random().toString(36).slice(2,10); teams[id] = {name, manual:true}; put("teams/" + id, teams[id]); inp.value = ""; render();
 }
 function removeTeam(id){ delete teams[id]; put("teams/" + id, null); render(); }
-function clearAll(){
-  if (!armed){ armed = true; render(); return; }
-  for (const k in answers) put("answers/" + k, null); for (const k in marks) put("marks/" + k, null);
-  fetch(API + "?path=like.draw/*", {method:"DELETE", headers:HDR}).catch(() => {});
-  answers = {}; marks = {}; draws = {}; setState({phase:"lobby", r:0, q:0, st:0, end:0, lk:false, ord:[], seed:0});
-}
 function qBlock(R, Q, reveal){
   const out = [h("div", {class:"bigq" + (R.emoji ? " emoji" : "")}, Q.q)];
   if (Q.opts) out.push(h("div", {class:"opts"}, Q.opts.map((o,i) => h("div", {class:"opt" + (reveal && LETTERS[i] === Q.ok ? " hit" : "")}, h("b", null, LETTERS[i]), h("span", null, o)))));
@@ -490,7 +490,7 @@ function renderHost(){
           h("input", {type:"checkbox", id:"on-" + i, checked:!S.off[i], onchange:e => { const off = Object.assign({}, S.off); if (e.target.checked) delete off[i]; else off[i] = true; setState({off}); }}),
           h("span", null, h("b", null, r.name), " ", h("span", {class:"muted"}, r.blurb))))))));
     kids.push(h("div", {class:"stage"}, h("div", {class:"lobby"}, left, right)),
-      h("div", {class:"ctl"}, h("button", {type:"button", onclick:clearAll}, armed ? "Tap again to wipe every answer and score" : "Clear answers and scores"), h("button", {class:"primary", type:"button", onclick:next, disabled:!on.length}, "Start the quiz")));
+      h("div", {class:"ctl"}, h("p", {class:"note", style:"margin:0"}, "Starting clears the answers and scores from the last quiz. Teams stay."), h("button", {class:"primary", type:"button", onclick:next, disabled:!on.length}, "Start the quiz")));
   } else if (S.phase === "play" && T === "sketch"){
     const n = S.ord.length;
     if (S.q === 0){
@@ -704,11 +704,19 @@ function render(){
   $("switch").textContent = view === "host" ? "Phone view" : "Host screen";
   $("switch").hidden = view === "play" && location.hash === "#play";
   $("status").textContent = online ? (cantSave ? "Can't save: retrying" : "Live") : (fails > 3 ? "Not connected" : "Connecting…");
+  $("endquiz").hidden = view !== "host" || S.phase === "lobby" || S.phase === "done";
+  $("gohome").hidden = view !== "host" || S.phase === "lobby";
   if (view === "host") renderHost(); else renderPlay();
   fx.theme();
 }
 function pickView(){ view = location.hash === "#host" ? "host" : location.hash === "#play" ? "play" : (innerWidth >= 760 ? "host" : "play"); }
 $("switch").addEventListener("click", () => { view = view === "host" ? "play" : "host"; sheetR = -1; render(); });
+function twoTap(id, label, fn){ // a second tap within three seconds confirms
+  const b = $(id); let t = null;
+  b.addEventListener("click", () => { if (t){ clearTimeout(t); t = null; b.textContent = label; fn(); return; } b.textContent = "Tap again to confirm"; t = setTimeout(() => { t = null; b.textContent = label; }, 3000); });
+}
+twoTap("endquiz", "End quiz", () => setState({phase:"done", lk:true}));
+twoTap("gohome", "Home screen", () => setState({phase:"lobby", r:0, q:0, st:0, end:0, lk:false}));
 addEventListener("hashchange", () => { pickView(); render(); });
 
 /* ---------- Keeping every screen in step: read the whole (small) table about once a second ---------- */
@@ -727,7 +735,8 @@ function apply(rows, started){
   const d = fresh.game.state;
   if (d && !mine("game/state")){ const r = Math.max(0, Math.min(+d.r || 0, ROUNDS.length - 1)), ord = Array.isArray(d.ord) ? d.ord.map(String) : [];
     const top = ROUNDS[r].type === "sketch" ? ord.length : ROUNDS[r].qs.length - 1;
-    S = {phase:d.phase || "lobby", r, q:Math.max(0, Math.min(+d.q || 0, top)), st:+d.st ? 1 : 0, t:d.t == null ? 30 : +d.t || 0, end:+d.end || 0, lk:!!d.lk, off:Object.assign({}, d.off || {}), ord, seed:Math.abs(Math.floor(+d.seed || 0))}; }
+    S = {phase:d.phase || "lobby", r, q:Math.max(0, Math.min(+d.q || 0, top)), st:+d.st ? 1 : 0, t:d.t == null ? 30 : +d.t || 0, end:+d.end || 0, lk:!!d.lk, off:Object.assign({}, d.off || {}), ord, seed:Math.abs(Math.floor(+d.seed || 0)), game:String(d.game || "")}; }
+  if (S.game && S.game !== ls.get("xq-game")){ ls.set("xq-game", S.game); myAns = {}; myStk = {}; ls.set("xq-ans", "{}"); ls.set("xq-stk", "{}"); sheetR = -1; padKey = ""; }
   const first = !gotState; gotState = true;
   if (first && myId && myName && !teams[myId]){ teams[myId] = {name:myName}; put("teams/" + myId, {name:myName}); } // rejoin after a reset
   const sig = JSON.stringify([S, teams, answers, marks, online, cantSave]);
