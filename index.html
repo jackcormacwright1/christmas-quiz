@@ -361,14 +361,23 @@ const CARDS = {
  mirror:{e:"🪞", n:"Mirror", d:"The next card played against you bounces back onto the team that played it."},
  flip:{e:"🙃", n:"Topsy-turvy", d:"Your phone screen is upside down for the whole of the next round."},
  glass:{e:"↔️", n:"Looking glass", d:"Your phone screen is mirrored, left to right, for the whole of the next round."},
+ golden:{e:"🎫", n:"Golden ticket", d:"3 points, just like that."},
+ pudding:{e:"🍮", n:"Dropped the pudding", d:"You lose 2 points."},
+ drinks:{e:"🥂", n:"Round of drinks", d:"Every team gets 1 point."},
+ scrooge:{e:"🎩", n:"Scrooge", d:"Every other team loses 1 point."},
+ miracle:{e:"🌟", n:"Christmas miracle", d:"The team in last place gets 2 points."},
+ roof:{e:"🏠", n:"Slippery roof", d:"The team in first place loses 2 points."},
  box:{e:"📦", n:"Mystery box", d:"Sealed until the final scores. It might be worth 5 points, or it might cost you 3. Nobody knows which, not even you."}
 };
-const LOOK = {double:["#d1453b","Uncommon"], pick:["#8a55c9","Uncommon"], robin:["#3f9a5f","Uncommon"], time:["#3f8fd0","Common"], shield:["#6f8fae","Uncommon"], gift:["#e0a932","Common"],
-  plus1:["#2fa39a","Common"], minus1:["#e07b2e","Common"], swap:["#d24a9c","Rare"], skip:["#5a63d6","Uncommon"], coal:["#7d7d86","Common"],
-  coin:["#d9a520","Common"], give:["#c8443c","Common"], peek:["#2f8f7f","Uncommon"], trade:["#b3312b","Rare"], hijack:["#4a4a5c","Rare"], mirror:["#8fb8d8","Rare"], flip:["#7a5cd6","Uncommon"], glass:["#3aa6b9","Uncommon"], box:["#a9773f","Rare"]};
+// Colour and rarity of each card. Rarity decides how often a card is dealt: see RARITY below.
+const LOOK = {coin:["#d9a520","Common"], plus1:["#2fa39a","Common"], minus1:["#e07b2e","Common"], gift:["#e0a932","Common"], give:["#c8443c","Common"], coal:["#7d7d86","Common"], drinks:["#c9a227","Common"], pudding:["#9a5a34","Common"],
+  double:["#d1453b","Uncommon"], time:["#3f8fd0","Uncommon"], pick:["#8a55c9","Uncommon"], shield:["#6f8fae","Uncommon"], skip:["#5a63d6","Uncommon"], peek:["#2f8f7f","Uncommon"], flip:["#7a5cd6","Uncommon"], glass:["#3aa6b9","Uncommon"],
+  robin:["#3f9a5f","Uncommon"], miracle:["#d6a51f","Uncommon"], roof:["#b3564a","Uncommon"], scrooge:["#55556a","Uncommon"],
+  swap:["#d24a9c","Rare"], trade:["#b3312b","Rare"], hijack:["#4a4a5c","Rare"], mirror:["#8fb8d8","Rare"], box:["#a9773f","Rare"], golden:["#e2b93b","Rare"]};
+const RARITY = {Common:3, Uncommon:2, Rare:1}; // a common card is three times as likely to be dealt as a rare one
 const cardEl = (card, cls) => h("div", {class:"jc " + (cls || ""), style:"--c:" + LOOK[card][0]}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, LOOK[card][1])), h("div", {class:"art"}, h("span", null, CARDS[card].e)), h("div", {class:"nm"}, CARDS[card].n));
 const cardBack = (cls, label, art) => h("div", {class:"jc back " + (cls || "")}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, "?")), h("div", {class:"art"}, h("span", null, art || "🎄")), h("div", {class:"nm"}, label || "Secret"));
-const DEAL = {double:3, pick:3, robin:2, time:3, shield:2, gift:2, plus1:3, minus1:2, swap:1, skip:3, coal:2, coin:4, give:2, peek:2, trade:2, hijack:2, mirror:2, flip:2, glass:2, box:2}; // how common each card is
+const DEAL = {}; for (const c in CARDS) DEAL[c] = RARITY[LOOK[c][1]];
 const SECRET = {shield:1, skip:1, double:1, time:1, mirror:1, box:1}; // cards that are held, and only revealed when they do something
 const JOKER_EVERY = [[0,"No jokers"],[1,"After every round"],[2,"Every 2nd round"],[3,"Every 3rd round"]];
 
@@ -501,6 +510,12 @@ function resolve(){ // what every joker card has done so far, taken in the order
     else if (j.card === "gift") add(j.team, 2);
     else if (j.card === "plus1") add(j.team, 1);
     else if (j.card === "minus1") add(j.team, -1);
+    else if (j.card === "golden") add(j.team, 3);
+    else if (j.card === "pudding") add(j.team, -2);
+    else if (j.card === "drinks") Object.keys(teams).forEach(id => add(id, 1));
+    else if (j.card === "scrooge") Object.keys(teams).forEach(id => { if (id !== j.team) add(id, -1); });
+    else if (j.card === "miracle"){ if (teams[j.to]) add(j.to, 2); }
+    else if (j.card === "roof"){ if (teams[j.from]){ const g = j.from === j.team ? "" : guard(j.from, j.k); if (!g) add(j.from, -2); else if (g === "mirror") add(j.team, -2); } }
     else if (j.card === "coin") add(j.team, j.flip === "heads" ? 3 : -2);
     else if (j.card === "give" && teams[j.target]) add(j.target, 2);
     else if (j.card === "box"){ if (S.phase === "done"){ add(j.team, +j.box || 0); boxes.push(j); } } // only opened at the very end
@@ -519,6 +534,8 @@ function describe(j, res){
   if (j.whiff && j.card === "hijack") return "Tried to hijack " + T + "'s card, but it hadn't been played yet.";
   let text = j.card === "pick" ? "Steals 2 points from " + T + "." : j.card === "swap" ? "Swaps scores for the last round with " + T + "."
     : j.card === "robin" ? (j.from === j.to ? "Nothing to move." : "2 points go from " + tname(j.from) + " to " + tname(j.to) + ".")
+    : j.card === "miracle" ? tname(j.to) + ", in last place, get 2 points."
+    : j.card === "roof" ? tname(j.from) + ", in first place, lose 2 points."
     : j.card === "coin" ? (j.flip === "heads" ? "Heads! Wins 3 points." : "Tails. Loses 2 points.")
     : j.card === "give" ? "Gives 2 points to " + T + (j.auto ? ", picked at random." : ".")
     : j.card === "peek" ? "Peeked at " + T + "'s card."
@@ -581,9 +598,10 @@ function deal(){ // one random card per team; the team in last place never gets 
   if (ids.some(id => jokers[key(id, S.r)])) return; // already dealt for this round
   ids.forEach((id, n) => {
     const pool = [];
-    for (const c in DEAL){ if (c === "time" && (!S.t || type(nextR) === "stake")) continue; if (id === last && (c === "coal" || c === "minus1" || c === "flip" || c === "glass")) continue; for (let i = 0; i < DEAL[c]; i++) pool.push(c); }
-    const card = pool[Math.floor(Math.random() * pool.length)], doc = {team:id, r:S.r, card, played:!CARDS[card].target, at:now + n, for:nextR};
+    for (const c in DEAL){ if (c === "time" && (!S.t || type(nextR) === "stake")) continue; if (id === last && (c === "coal" || c === "minus1" || c === "pudding" || c === "flip" || c === "glass")) continue; for (let i = 0; i < DEAL[c]; i++) pool.push(c); }
+    const card = pool[Math.floor(Math.random() * pool.length)], doc = {team:id, r:S.r, card, played:!CARDS[card].target, at:(card === "shield" || card === "mirror" ? now - 1000 : now) + n, for:nextR}; // a shield or mirror is in place before the rest of its deal
     if (card === "robin"){ doc.from = first; doc.to = last; }
+    if (card === "miracle") doc.to = last; if (card === "roof") doc.from = first;
     if (card === "coin") doc.flip = Math.random() < .5 ? "heads" : "tails";
     if (card === "box") doc.box = Math.random() < .5 ? 5 : -3;
     jokers[key(id, S.r)] = doc; put("jokers/" + key(id, S.r), doc);
