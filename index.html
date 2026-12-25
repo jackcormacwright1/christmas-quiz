@@ -402,13 +402,14 @@ const CARDS = {
  speed:{e:"⚡", n:"Quick draw", d:"Be the fastest team to the right answer more often than anyone else in the next round, and you win 2 points."},
  slow:{e:"🐢", n:"Tortoise", d:"If you are the slowest team to answer more often than anyone else in the next round, you lose 2 points."},
  press:{e:"⏱️", n:"Under pressure", d:"Next round you get 10 seconds less on every question, but each one you get right scores 1 extra point."},
+ bet:{e:"🎰", n:"Place your bet", d:"Pick the team you think will score the most in the next round. You can pick yourself. If you are right, you win 2 points.", target:true, self:true, verb:"Bet on "},
  box:{e:"📦", n:"Mystery box", d:"Sealed until the final scores. It might be worth 5 points, or it might cost you 3. Nobody knows which, not even you."}
 };
 // Colour and rarity of each card. Rarity decides how often a card is dealt: see RARITY below.
 const LOOK = {coin:["#d9a520","Common"], plus1:["#2fa39a","Common"], minus1:["#e07b2e","Common"], gift:["#e0a932","Common"], give:["#c8443c","Common"], coal:["#7d7d86","Common"], drinks:["#c9a227","Common"],
   time:["#3f8fd0","Uncommon"], pick:["#8a55c9","Uncommon"], shield:["#6f8fae","Uncommon"], skip:["#5a63d6","Uncommon"], peek:["#2f8f7f","Uncommon"], flip:["#7a5cd6","Uncommon"], glass:["#3aa6b9","Uncommon"],
   robin:["#3f9a5f","Uncommon"], miracle:["#d6a51f","Uncommon"], roof:["#b3564a","Uncommon"], scrooge:["#55556a","Uncommon"], swap:["#d24a9c","Uncommon"], trade:["#b3312b","Uncommon"], hijack:["#4a4a5c","Uncommon"], mirror:["#8fb8d8","Uncommon"],
-  speed:["#e8b923","Uncommon"], slow:["#5f9e5a","Uncommon"], press:["#d0573a","Uncommon"], golden:["#e2b93b","Rare"], box:["#a9773f","Uncommon"], double:["#d1453b","Rare"], pudding:["#9a5a34","Rare"]}; // rare = the biggest swings, good or bad
+  speed:["#e8b923","Uncommon"], bet:["#b0343c","Uncommon"], slow:["#5f9e5a","Uncommon"], press:["#d0573a","Uncommon"], golden:["#e2b93b","Rare"], box:["#a9773f","Uncommon"], double:["#d1453b","Rare"], pudding:["#9a5a34","Rare"]}; // rare = the biggest swings, good or bad
 const RARITY = {Common:3, Uncommon:2, Rare:1}; // a common card is three times as likely to be dealt as a rare one
 const cardEl = (card, cls) => h("div", {class:"jc " + (cls || ""), style:"--c:" + LOOK[card][0]}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, LOOK[card][1])), h("div", {class:"art"}, h("span", null, CARDS[card].e)), h("div", {class:"nm"}, CARDS[card].n));
 const cardBack = (cls, label, art) => h("div", {class:"jc back " + (cls || "")}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, "?")), h("div", {class:"art"}, h("span", null, art || "🎄")), h("div", {class:"nm"}, label || "Secret"));
@@ -557,6 +558,7 @@ function resolve(){ // what every joker card has done so far, taken in the order
     else if (j.card === "speed"){ if (doneRounds().includes(j.for) && quickest(j.for).includes(j.team)) add(j.team, 2); } // paid out once its round has been marked
     else if (j.card === "slow"){ if (doneRounds().includes(j.for) && slowpokes(j.for).includes(j.team)) add(j.team, -2); }
     else if (j.card === "press"){ if (doneRounds().includes(j.for) && type(j.for) !== "sketch") add(j.team, ROUNDS[j.for].qs.filter((_,i) => pts(j.team, j.for, i) > 0).length); }
+    else if (j.card === "bet"){ if (teams[j.target] && doneRounds().includes(j.for) && roundWinners(j.for).includes(j.target)) add(j.team, 2); }
     else if (j.card === "box"){ if (S.phase === "done"){ add(j.team, +j.box || 0); boxes.push(j); } } // only opened at the very end
     else if (j.card === "flip" || j.card === "glass") flips.push({team:j.team, r:j.for, kind:j.card}); // these land on the team that was dealt them
     else if ((j.card === "pick" || j.card === "swap") && j.target === j.team){ /* hijacked a card that was aimed at you: it cancels out */ }
@@ -578,6 +580,7 @@ function describe(j, res){
     : j.card === "coin" ? (j.flip === "heads" ? "Heads! Wins 3 points." : "Tails. Loses 2 points.")
     : j.card === "give" ? "Gives 2 points to " + T + (j.auto ? ", picked at random." : ".")
     : j.card === "peek" ? "Peeked at " + T + "'s card."
+    : j.card === "bet" ? "Bets on " + (j.target === j.team ? "themselves" : T) + " to win the next round."
     : j.card === "flip" ? "Plays the next round with an upside-down screen."
     : j.card === "glass" ? "Plays the next round with a mirrored screen."
     : j.card === "trade" ? "Tried to trade with " + T + ", but that card had already been played." : C.d;
@@ -716,6 +719,7 @@ function slowpokes(r){ // the team or teams that were last to answer most often 
     if (worst && count > 1) n[worst.id] = (n[worst.id] || 0) + 1; });
   const top = Math.max(0, ...Object.keys(n).map(id => n[id])); return top ? Object.keys(n).filter(id => n[id] === top) : [];
 }
+function roundWinners(r){ const ids = phoneIds(), best = Math.max(...ids.map(id => roundScore(id,r))); return ids.filter(id => roundScore(id,r) === best); } // ties all count
 function quickest(r){ // the team or teams with the most fastest right answers in a round
   const n = {}; if (type(r) === "sketch") return []; ROUNDS[r].qs.forEach((_,i) => { const f = fastest(r,i); if (f) n[f.id] = (n[f.id] || 0) + 1; });
   const top = Math.max(0, ...Object.keys(n).map(id => n[id])); return top ? Object.keys(n).filter(id => n[id] === top) : [];
@@ -735,6 +739,7 @@ function stats(){ // a line or two about the round just played
     if (none.length) out.push("Nobody scored on question " + none.join(", ") + "."); else if (all.length) out.push("Everybody scored on question " + all.join(", ") + "."); }
   for (const k in jokers){ const j = jokers[k]; if (j && j.card === "speed" && j.for === r && !j.void && teams[j.team]) out.push("⚡ " + tname(j.team) + " played Quick draw: " + (quickest(r).includes(j.team) ? "fastest in the round, 2 bonus points." : "not fast enough, no bonus.")); }
   for (const k in jokers){ const j = jokers[k]; if (!j || j.for !== r || j.void || !teams[j.team]) continue;
+    if (j.card === "bet" && j.played && teams[j.target]) out.push("🎰 " + tname(j.team) + " bet on " + (j.target === j.team ? "themselves" : tname(j.target)) + ": " + (roundWinners(r).includes(j.target) ? "right, 2 points." : "wrong, nothing."));
     if (j.card === "slow") out.push("🐢 " + tname(j.team) + " held the Tortoise: " + (slowpokes(r).includes(j.team) ? "slowest in the round, 2 points lost." : "quick enough, no penalty."));
     if (j.card === "press"){ const n = R.qs.filter((_,i) => pts(j.team, r, i) > 0).length; out.push("⏱️ " + tname(j.team) + " played Under pressure: " + n + (n === 1 ? " bonus point." : " bonus points.")); } }
   const quick = {}; R.qs.forEach((_,i) => { const f = fastest(r,i); if (f) quick[f.id] = (quick[f.id] || 0) + 1; });
@@ -970,11 +975,12 @@ function renderJoker(){
     : lost ? "Out of time. The card is lost."
     : j.card === "coin" ? (shown ? describe(j, res) : (j.hj ? "Hijacked from " + tname(j.via) + ". " : "") + C.d)
     : j.card === "peek" && j.played ? tname(j.target) + " is holding: " + holding(j.target, S.r)
+    : j.card === "bet" && !j.played && !lost && ROUNDS[j.for] ? "Sneak peek: the next round is “" + ROUNDS[j.for].name + "”. " + C.d
     : j.played && (C.target || note) ? describe(j, res)
     : (j.via ? (j.hj ? "Hijacked from " : "Traded from ") + tname(j.via) + ". " : "") + C.d + (SECRET[j.card] ? " Nobody else can see it." : "");
   $("j-d").classList.toggle("bad", !!(note || lost || j.void || j.whiff));
   $("jclock").hidden = !choosing; if (choosing) clockText($("jclock"));
-  const others = choosing ? phoneIds().filter(id => id !== myId) : [], box = $("j-targets"), sig = which + ":" + others.join(",");
+  const others = choosing ? phoneIds().filter(id => id !== myId || C.self) : [], box = $("j-targets"), sig = which + ":" + others.join(",");
   if (box.dataset.sig !== sig){ box.dataset.sig = sig; box.replaceChildren(...others.map(id => h("button", {type:"button", onclick:() => playJoker(id)}, (C.verb || (j.card === "swap" ? "Swap with " : "Steal from ")) + tname(id)))); }
   $("j-res").hidden = true;
 }
