@@ -680,7 +680,7 @@ function renderHost(){
       h("div", {class:"seg"}, JOKER_EVERY.map(([n, text]) => h("button", {type:"button", "aria-pressed":String(S.jk === n), onclick:() => setState({jk:n})}, text))),
       h("p", {class:"note"}, S.jk ? "Each team is dealt a secret card on their phone." : "No cards will be dealt."),
       h("details", {class:"pickr", open:roundsOpen, ontoggle:e => { roundsOpen = e.target.open; }},
-        h("summary", null, on.length + " rounds · about " + Math.round((on.length * 6 * ((S.t || 40) + 35) + (S.jk ? Math.floor(on.length / S.jk) * 45 : 0)) / 60 / 5) * 5 + " minutes · choose rounds"),
+        h("summary", null, on.length + " rounds · choose rounds"),
         h("ul", {class:"rounds"}, ROUNDS.map((r,i) => h("li", null, h("label", null,
           h("input", {type:"checkbox", id:"on-" + i, checked:!S.off[i], onchange:e => { const off = Object.assign({}, S.off); if (e.target.checked) delete off[i]; else off[i] = true; setState({off}); }}),
           h("span", null, h("b", null, r.name), " ", h("span", {class:"muted"}, r.blurb))))))));
