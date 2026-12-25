@@ -373,7 +373,7 @@ const CARDS = {
 const LOOK = {coin:["#d9a520","Common"], plus1:["#2fa39a","Common"], minus1:["#e07b2e","Common"], gift:["#e0a932","Common"], give:["#c8443c","Common"], coal:["#7d7d86","Common"], drinks:["#c9a227","Common"],
   time:["#3f8fd0","Uncommon"], pick:["#8a55c9","Uncommon"], shield:["#6f8fae","Uncommon"], skip:["#5a63d6","Uncommon"], peek:["#2f8f7f","Uncommon"], flip:["#7a5cd6","Uncommon"], glass:["#3aa6b9","Uncommon"],
   robin:["#3f9a5f","Uncommon"], miracle:["#d6a51f","Uncommon"], roof:["#b3564a","Uncommon"], scrooge:["#55556a","Uncommon"], swap:["#d24a9c","Uncommon"], trade:["#b3312b","Uncommon"], hijack:["#4a4a5c","Uncommon"], mirror:["#8fb8d8","Uncommon"],
-  golden:["#e2b93b","Rare"], box:["#a9773f","Rare"], double:["#d1453b","Rare"], pudding:["#9a5a34","Rare"]}; // rare = the biggest swings, good or bad
+  golden:["#e2b93b","Rare"], box:["#a9773f","Uncommon"], double:["#d1453b","Rare"], pudding:["#9a5a34","Rare"]}; // rare = the biggest swings, good or bad
 const RARITY = {Common:3, Uncommon:2, Rare:1}; // a common card is three times as likely to be dealt as a rare one
 const cardEl = (card, cls) => h("div", {class:"jc " + (cls || ""), style:"--c:" + LOOK[card][0]}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, LOOK[card][1])), h("div", {class:"art"}, h("span", null, CARDS[card].e)), h("div", {class:"nm"}, CARDS[card].n));
 const cardBack = (cls, label, art) => h("div", {class:"jc back " + (cls || "")}, h("div", {class:"pip"}, h("span", null, "Joker"), h("span", null, "?")), h("div", {class:"art"}, h("span", null, art || "🎄")), h("div", {class:"nm"}, label || "Secret"));
