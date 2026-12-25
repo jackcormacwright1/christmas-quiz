@@ -678,7 +678,7 @@ function renderHost(){
       h("p", {class:"note"}, S.t ? "Each question locks on the phones when its time runs out." : "Answers stay open until you lock the round."),
       h("p", {class:"eyebrow sub"}, "Joker cards"),
       h("div", {class:"seg"}, JOKER_EVERY.map(([n, text]) => h("button", {type:"button", "aria-pressed":String(S.jk === n), onclick:() => setState({jk:n})}, text))),
-      h("p", {class:"note"}, S.jk ? "Each team is dealt a random card on their phone: bonus points, steals, shields, skips and the odd lump of coal." : "No cards will be dealt."),
+      h("p", {class:"note"}, S.jk ? "Each team is dealt a secret card on their phone." : "No cards will be dealt."),
       h("details", {class:"pickr", open:roundsOpen, ontoggle:e => { roundsOpen = e.target.open; }},
         h("summary", null, on.length + " rounds · about " + Math.round((on.length * 6 * ((S.t || 40) + 35) + (S.jk ? Math.floor(on.length / S.jk) * 45 : 0)) / 60 / 5) * 5 + " minutes · choose rounds"),
         h("ul", {class:"rounds"}, ROUNDS.map((r,i) => h("li", null, h("label", null,
